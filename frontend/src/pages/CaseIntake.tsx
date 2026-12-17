@@ -10,7 +10,7 @@ const panel = "rounded-xl border border-surface-200 bg-white p-6 dark:border-sur
 const input = "mt-2 w-full rounded-lg border border-surface-300 bg-white p-3 text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-60 dark:border-surface-700 dark:bg-surface-800 dark:text-white";
 const button = "rounded-lg bg-primary-600 px-5 py-3 font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50";
 const accepted = ".txt,.pdf,.docx,.csv,.json,.log";
-const emptyMetadata = { title: "", firNumber: "", district: "", filedDate: "", category: "" };
+const emptyMetadata = { title: "", firNumber: "", district: "", filedDate: "", category: "", sourceKind: "fir" };
 
 export function CaseIntake() {
   const [metadata, setMetadata] = useState(emptyMetadata);
@@ -80,7 +80,7 @@ export function CaseIntake() {
         title: metadata.title.trim(), case_number: metadata.firNumber.trim(),
         // Full text is retained in the evidence file; metadata has a 2,000-character limit.
         description: firText.trim().slice(0, 2000) || `FIR evidence uploaded for ${metadata.district.trim()}.`,
-        tags: [metadata.category, `district:${metadata.district.trim()}`,
+        tags: [metadata.category, `source:${metadata.sourceKind}`, `district:${metadata.district.trim()}`,
           metadata.filedDate ? `filed:${metadata.filedDate}` : ""].filter(Boolean),
       }, evidence, checkpoint.current, setProgress);
       setSavedCase(result);
@@ -143,6 +143,17 @@ export function CaseIntake() {
                   <option value="cyber_crime">Cyber crime</option>
                   <option value="theft">Theft</option>
                   <option value="other">Other</option>
+                </select>
+              </label>
+              <label htmlFor="source-kind">Source document type
+                <select id="source-kind" className={input} value={metadata.sourceKind}
+                  onChange={e => setMetadata({ ...metadata, sourceKind: e.target.value })}>
+                  <option value="fir">FIR</option>
+                  <option value="police_report">Police report</option>
+                  <option value="surveillance">Surveillance report</option>
+                  <option value="social_media">Social media intelligence</option>
+                  <option value="criminal_history">Criminal history record</option>
+                  <option value="intelligence">Intelligence agency report</option>
                 </select>
               </label>
             </div>

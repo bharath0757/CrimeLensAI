@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
+
 from app.api.deps import get_graph_service
 
 
@@ -135,7 +136,40 @@ def test_graph_nodes_mask_victim_identifiers(client, admin_auth_headers):
         app.dependency_overrides.pop(get_graph_service, None)
 
 
-@pytest.mark.parametrize("operation", ["graph", "stats", "connections", "neighbors", "path"])
+def test_graph_stats_mask_victim_top_hub(client, admin_auth_headers):
+    from app.main import app
+    from app.schemas.graph import GraphStats
+
+    case_id = create_case(client, admin_auth_headers, "Victim stats privacy")
+    victim = client.post(
+        f"/api/v1/cases/{case_id}/entities",
+        headers=admin_auth_headers,
+        json={
+            "name": "Protected Stats Complainant",
+            "entity_type": "PERSON",
+            "properties": {"privacy_classification": "VICTIM_PII"},
+        },
+    ).json()
+    graph = AsyncMock()
+    graph.get_graph_stats.return_value = GraphStats(
+        total_nodes=1,
+        top_connected_entities=[{
+            "id": victim["id"], "name": "Protected Stats Complainant", "type": "PERSON", "degree": 1,
+        }],
+    )
+    app.dependency_overrides[get_graph_service] = lambda: graph
+    try:
+        response = client.get(f"/api/v1/cases/{case_id}/graph/stats", headers=admin_auth_headers)
+        assert response.status_code == 200
+        assert "Protected Stats Complainant" not in response.text
+        hub = response.json()["top_connected_entities"][0]
+        assert hub["name"] == "[VICTIM DATA MASKED]"
+        assert hub["is_masked"] is True
+    finally:
+        app.dependency_overrides.pop(get_graph_service, None)
+
+
+@pytest.mark.parametrize("operation", ["graph", "stats", "connections", "neighbors", "path", "influencers", "communities"])
 def test_graph_views_require_case_assignment(client, admin_auth_headers, investigator_auth_headers, operation):
     hidden = create_case(client, admin_auth_headers, "Restricted graph")
     entity = client.post(f"/api/v1/cases/{hidden}/entities", headers=admin_auth_headers,
@@ -146,6 +180,8 @@ def test_graph_views_require_case_assignment(client, admin_auth_headers, investi
         "connections": f"/entities/{entity}/connections",
         "neighbors": f"/entities/{entity}/neighbors",
         "path": f"/cases/{hidden}/graph/shortest-path?source_entity_id={entity}&target_entity_id={entity}",
+        "influencers": f"/cases/{hidden}/influencers",
+        "communities": f"/cases/{hidden}/communities",
     }
     assert client.get("/api/v1" + paths[operation], headers=investigator_auth_headers).status_code == 403
 

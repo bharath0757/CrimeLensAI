@@ -138,6 +138,7 @@ jobs:
             -e AUDIT_SMOKE_EMAIL=${BOOTSTRAP_ADMIN_EMAIL} \
             -e AUDIT_SMOKE_PASSWORD=${BOOTSTRAP_ADMIN_PASSWORD} \
             api python /tmp/verification/verify_audit_workflow.py http://127.0.0.1:8000
+          docker compose -p crimelens-ci exec -T api python /tmp/verification/demo_walkthrough.py --api-url http://127.0.0.1:8000 --email ${BOOTSTRAP_ADMIN_EMAIL} --password ${BOOTSTRAP_ADMIN_PASSWORD}
       - name: Collect logs on failure
         if: failure()
         run: docker compose -p crimelens-ci logs --no-color

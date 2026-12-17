@@ -3,9 +3,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+StructuredKind = Literal["cdr", "transactions", "criminal_history", "surveillance", "social_media", "intelligence"]
+
 
 class StructuredRecordsRequest(BaseModel):
-    kind: Literal["cdr", "transactions"]
+    kind: StructuredKind
     records: list[dict] = Field(min_length=1, max_length=20_000)
 
 
@@ -13,7 +15,7 @@ class IngestionReceipt(BaseModel):
     id: str
     case_id: str
     document_id: str
-    kind: Literal["cdr", "transactions"]
+    kind: StructuredKind
     source_sha256: str
     record_count: int
     inserted_records: int

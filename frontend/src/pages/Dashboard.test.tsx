@@ -18,6 +18,7 @@ const open = () => render(<MemoryRouter><Dashboard /></MemoryRouter>);
 beforeEach(() => {
   vi.spyOn(api.dashboard, "overview").mockResolvedValue(structuredClone(overview));
   vi.spyOn(api.dashboard, "alerts").mockResolvedValue({ total: 1, unread: 1, items: [alert] });
+  vi.spyOn(api.dashboard, "anomalies").mockResolvedValue({ total: 0, unread: 0, items: [], available: false });
 });
 
 test("renders all five real measures, live charts and source case links", async () => {
@@ -68,4 +69,38 @@ test("initial database failure does not render false zero metrics", async () => 
   await screen.findByText(/Figures are unavailable, not zero/);
   expect(within(screen.getByRole("region", { name: "Total Cases" })).getByText("—")).toBeVisible();
   expect(screen.queryByRole("region", { name: "Cases by status" })).not.toBeInTheDocument();
+});
+
+test("renders anomaly alert cards with jump-to-graph and acknowledgement", async () => {
+  const anomaly = {
+    id: "anom-1",
+    detector: "TXN_CIRCULAR_FLOW",
+    category: "TRANSACTION",
+    severity: "CRITICAL",
+    confidence: 0.94,
+    ml_outlier_score: 0.81,
+    title: "Circular Money Flow (5-Node Ring)",
+    reason: "Funds circulate across 5 accounts returning to start.",
+    case_ids: ["case-a"],
+    entity_ids: ["ent-1"],
+    entity_labels: ["Acct-1001"],
+    edge_ids: ["edge-1"],
+    evidence_refs: [{ record_id: "TXN-1", source_type: "TRANSACTION", timestamp: "2026-01-01T00:00:00Z", detail: "INR 50000" }],
+    disposition: "INVESTIGATIVE_LEAD_NOT_FACT",
+    status: "NEW",
+    created_at: "2026-01-01T00:00:00Z",
+  };
+  vi.mocked(api.dashboard.anomalies).mockResolvedValue({ total: 1, unread: 1, items: [anomaly] });
+  vi.spyOn(api.dashboard, "acknowledgeAnomaly").mockResolvedValue({ ...anomaly, status: "ACKNOWLEDGED" });
+
+  open();
+  expect(await screen.findByText("Circular Money Flow (5-Node Ring)")).toBeVisible();
+  expect(screen.getByText("Funds circulate across 5 accounts returning to start.")).toBeVisible();
+  expect(screen.getByText("IForest score: 0.81")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Jump to graph" })).toHaveAttribute("href", "/network?caseId=case-a&highlight=ent-1");
+
+  const section = screen.getByRole("region", { name: "Suspicious pattern and anomaly alerts" });
+  vi.mocked(api.dashboard.anomalies).mockResolvedValue({ total: 1, unread: 0, items: [{ ...anomaly, status: "ACKNOWLEDGED" }] });
+  fireEvent.click(within(section).getByRole("button", { name: "Acknowledge" }));
+  await waitFor(() => expect(api.dashboard.acknowledgeAnomaly).toHaveBeenCalledWith("anom-1"));
 });

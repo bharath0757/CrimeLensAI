@@ -21,6 +21,8 @@ const CaseLinkage = lazy(() => import("./pages/CaseLinkage").then(module => ({ d
 const CaseIntake = lazy(() => import("./pages/CaseIntake").then(module => ({ default: module.CaseIntake })));
 const StructuredEvidence = lazy(() => import("./pages/StructuredEvidence").then(module => ({ default: module.StructuredEvidence })));
 const AuditTrail = lazy(() => import("./pages/AuditTrail").then(module => ({ default: module.AuditTrail })));
+const IntelligenceBrief = lazy(() => import("./pages/IntelligenceBrief").then(module => ({ default: module.IntelligenceBrief })));
+const PSCoverage = lazy(() => import("./pages/PSCoverage").then(module => ({ default: module.PSCoverage })));
 
 const routeLoading = (
   <div className="flex min-h-screen items-center justify-center bg-surface-50 text-surface-600 dark:bg-surface-950 dark:text-surface-200" role="status">
@@ -44,6 +46,10 @@ function App() {
                   <Route path="/case-linkage" element={<CaseLinkage />} />
                   <Route path="/cases/new" element={<CaseIntake />} />
                   <Route path="/evidence" element={<StructuredEvidence />} />
+                  <Route path="/ingestion" element={<Navigate to="/evidence" replace />} />
+                  <Route path="/intelligence-brief" element={<IntelligenceBrief />} />
+                  <Route path="/entities/:entityId/brief" element={<IntelligenceBrief />} />
+                  <Route path="/ps-coverage" element={<PSCoverage />} />
                   <Route path="/audit" element={<AuditTrail />} />
                 </Route>
               </Route>

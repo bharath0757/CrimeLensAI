@@ -107,13 +107,39 @@ databases and internal services remain isolated on the Docker network:
 
 The first administrator is created from `BOOTSTRAP_ADMIN_EMAIL` and
 `BOOTSTRAP_ADMIN_PASSWORD`. Synthetic data is disabled by default. For a judge
-demo, set both `SEED_SYNTHETIC=true` and `ALLOW_DEMO_SEED=true`; this loads the
-deterministic 1,000-FIR, 20,000-CDR, and 20,000-transaction corpus.
+demo, set both `SEED_SYNTHETIC=true`, `ALLOW_DEMO_SEED=true`, and
+`VITE_ENABLE_DEMO_ACCOUNTS=true`; this loads the deterministic 1,000-FIR,
+20,000-CDR, 20,000-transaction corpus plus criminal history, surveillance, social
+media intelligence, intelligence reports, and the `DEMO-FIR-001..005` showcase.
 
 Ready-to-upload presentation FIRs and the recommended judge-demo sequence are
-available in [`data/demo/firs/`](data/demo/firs/README.md). The five reports are
-fully synthetic and include four deliberately connected cases plus one
-unrelated control case.
+available in [`docs/presentation/JUDGE_DEMO_BRIEF.md`](docs/presentation/JUDGE_DEMO_BRIEF.md)
+and [`docs/PS_COVERAGE.md`](docs/PS_COVERAGE.md).
+
+### Capabilities Across All 6 SIH26189 Requirements
+
+1. **Multi-source data ingestion (8 sources):** FIRs, Police Reports, CDRs, Financial Transactions, Criminal History records, Surveillance reports, Social Media intelligence, and Intelligence Agency reports with strict validation, canonical normalization, SHA-256 deduplication, and append-only audit logging.
+2. **Entity extraction & resolution:** Hybrid regex + spaCy NER (`PERSON`, `LOCATION`, `VEHICLE`, `PHONE`, `ORG`, `UPI_ID`, `BANK_ACCOUNT`, `AADHAAR`, `PAN`, `PASSPORT`, `SOCIAL_HANDLE`, `CRIMINAL_RECORD`, `INTELLIGENCE_REPORT`) with exact source offsets and victim PII masking.
+3. **Interactive relationship maps:** PostgreSQL + Neo4j + ForceGraph2D visualization across all entity and relationship types (`CALLED`, `TRANSFERRED_TO`, `OWNS`, `USED_PHONE`, `LOCATED_AT`, `SEEN_AT`, `FOLLOWS`, `MENTIONS`, `PRIOR_OFFENCE_IN`, `LINKED_BY_INTEL`, `OPERATES_HANDLE`, `REPORTED_BY`).
+4. **Key influencer ranking & communities:** Combined centrality ranking (`degree`, `betweenness`, `PageRank`, `combined_score`), greedy modularity community detection with toggleable cluster colouring, and plain-language explanations (`GET /api/v1/cases/{id}/influencers`).
+5. **Explainable anomaly detection:** Rule-based detectors across CDR (bursts, unusual hours, frequency spikes, SIM/IMEI switching), Transactions (circular flows, structuring, rapid pass-through, volume spikes), Cross-entity bridges, and Spatio-temporal co-location, paired with a secondary deterministic Isolation Forest outlier score and persistent acknowledgement (`docs/anomaly-detection-evaluation.md`).
+6. **Investigator explainability:** Per-suspect **Intelligence Brief** (`/entities/{id}/brief`), **PS Coverage** walkthrough page (`/ps-coverage`), SHA-256 **Audit Trail** (`/audit`), and courtroom-ready A4 PDF evidence reports.
+
+### Demo Walkthrough & Seed-Data Reset
+
+```bash
+# Run the automated 6-requirement demo walkthrough against a live stack
+python scripts/demo_walkthrough.py --api-url http://127.0.0.1:8000
+
+# Reset and re-seed demo data cleanly in Docker Compose
+python scripts/reset_demo_data.py
+```
+
+### Known Limitations & Unverified Scope
+
+- **Regional-language NLP:** Current extraction uses English spaCy (`en_core_web_sm`) plus regex rules; Hindi/regional-language FIRs are unverified.
+- **OCR on scanned documents:** Text-based PDFs, DOCX, TXT, CSV, JSON, and LOG files are supported; image/scanned-PDF OCR is not bundled and requires external OCR pre-processing.
+- **Large-scale production benchmarks:** Validation was run on the deterministic 1,000-FIR / 20,000-CDR / 20,000-TXN synthetic corpus (`docs/anomaly-detection-evaluation.md`), not on multi-million-row real police production workloads.
 
 ### Production deployment
 

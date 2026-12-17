@@ -38,6 +38,9 @@ ENTITY_WEIGHTS = {
     EntityType.EMAIL.value: 0.9,
     EntityType.DATE.value: 0.15,
     EntityType.IPC_SECTION.value: 0.2,
+    EntityType.SOCIAL_HANDLE.value: 0.85,
+    EntityType.CRIMINAL_RECORD.value: 0.7,
+    EntityType.INTELLIGENCE_REPORT.value: 0.8,
 }
 
 
@@ -54,6 +57,9 @@ def canonicalize(entity_type: str, value: str) -> str:
         return re.sub(r"\D", "", value)
     if entity_type == EntityType.UPI_ID.value:
         return value.strip().lower()
+    if entity_type == EntityType.SOCIAL_HANDLE.value:
+        cleaned = value.strip().lower()
+        return cleaned if cleaned.startswith("@") else f"@{cleaned}"
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
@@ -64,6 +70,7 @@ class InMemoryGraphStore:
         self.case_entities: dict[str, set[str]] = defaultdict(set)
         self.relationships: dict[str, dict[str, Any]] = {}
         self.alerts: dict[str, dict[str, Any]] = {}
+        self.anomaly_statuses: dict[str, str] = {}
         self._lock = threading.RLock()
 
     def upsert_entity(self, payload: EntityInput) -> dict[str, Any]:
@@ -262,10 +269,15 @@ class InMemoryGraphStore:
             "explanation": "High betweenness highlights bridge entities connecting otherwise separate case clusters.",
         }
 
-    def communities(self) -> dict[str, Any]:
+    def communities(self, case_id: str | None = None) -> dict[str, Any]:
         graph = self._network(include_cases=True)
+        if case_id:
+            if case_id not in graph:
+                return {"communities": [], "method": "greedy_modularity"}
+            component_nodes = nx.node_connected_component(graph, case_id)
+            graph = graph.subgraph(component_nodes)
         if graph.number_of_nodes() == 0:
-            return {"communities": []}
+            return {"communities": [], "method": "greedy_modularity"}
         components = []
         for component in nx.connected_components(graph):
             subgraph = graph.subgraph(component)
@@ -283,6 +295,125 @@ class InMemoryGraphStore:
                 "entity_ids": sorted(item for item in members if item in self.entities),
             })
         return {"communities": result, "method": "greedy_modularity"}
+
+    def influencers(self, case_id: str | None = None, limit: int = 10) -> dict[str, Any]:
+        graph = self._network(include_cases=True)
+        if case_id and case_id not in graph:
+            return {
+                "case_id": case_id,
+                "influencers": [],
+                "communities": [],
+                "method": "greedy_modularity+weighted_centrality",
+            }
+        if case_id:
+            component_nodes = nx.node_connected_component(graph, case_id)
+            subgraph = graph.subgraph(component_nodes)
+            target_entities = sorted(self.case_entities.get(case_id, set()))
+        else:
+            subgraph = graph
+            target_entities = sorted(self.entities.keys())
+
+        if not target_entities:
+            return {
+                "case_id": case_id,
+                "influencers": [],
+                "communities": [],
+                "method": "greedy_modularity+weighted_centrality",
+            }
+
+        degree_scores = nx.degree_centrality(subgraph)
+        betweenness_scores = nx.betweenness_centrality(subgraph)
+        pagerank_scores = _pagerank_without_scipy(subgraph)
+
+        comm_result = self.communities(case_id=case_id)
+        node_to_comm: dict[str, int] = {}
+        for comm in comm_result["communities"]:
+            for member in comm["members"]:
+                node_to_comm[member] = comm["community_id"]
+
+        max_deg = max((degree_scores.get(eid, 0.0) for eid in target_entities), default=0.0) or 1.0
+        max_btw = max((betweenness_scores.get(eid, 0.0) for eid in target_entities), default=0.0) or 1.0
+        max_pr = max((pagerank_scores.get(eid, 0.0) for eid in target_entities), default=0.0) or 1.0
+
+        ranked_raw = []
+        for eid in target_entities:
+            entity = self.entities.get(eid)
+            if not entity:
+                continue
+            deg = round(degree_scores.get(eid, 0.0), 6)
+            btw = round(betweenness_scores.get(eid, 0.0), 6)
+            pr = round(pagerank_scores.get(eid, 0.0), 6)
+            combined = round(
+                0.35 * (deg / max_deg if max_deg else 0.0)
+                + 0.40 * (btw / max_btw if max_btw else 0.0)
+                + 0.25 * (pr / max_pr if max_pr else 0.0),
+                4,
+            )
+            linked_cases = [c for c, ids in self.case_entities.items() if eid in ids]
+            neighbor_comms = {
+                node_to_comm[nbr] for nbr in subgraph.neighbors(eid) if nbr in node_to_comm
+            }
+            if eid in node_to_comm:
+                neighbor_comms.add(node_to_comm[eid])
+            bridge_clusters = len(neighbor_comms)
+            ranked_raw.append({
+                "entity_id": eid,
+                "entity_type": entity["entity_type"],
+                "value": entity["value"],
+                "centrality": {"degree": deg, "betweenness": btw, "pagerank": pr},
+                "combined_score": combined,
+                "community_id": node_to_comm.get(eid),
+                "community_label": f"Cluster {node_to_comm[eid]}" if eid in node_to_comm else None,
+                "linked_cases_count": len(linked_cases),
+                "bridge_clusters_count": bridge_clusters,
+                "degree_raw": subgraph.degree(eid),
+            })
+
+        ranked_raw.sort(
+            key=lambda item: (
+                -item["combined_score"],
+                -item["centrality"]["betweenness"],
+                -item["centrality"]["pagerank"],
+                -item["centrality"]["degree"],
+                item["entity_id"],
+            )
+        )
+
+        influencers = []
+        for idx, item in enumerate(ranked_raw[:limit], start=1):
+            reasons = []
+            if item["bridge_clusters_count"] >= 2:
+                reasons.append(f"bridges {item['bridge_clusters_count']} clusters")
+            if item["linked_cases_count"] >= 2:
+                reasons.append(f"links to {item['linked_cases_count']} cases")
+            reasons.append(f"connects {item['degree_raw']} node(s)")
+            c = item["centrality"]
+            explanation = (
+                f"Ranks #{idx} in network influence: {', '.join(reasons)} "
+                f"(degree {c['degree']:.2f}, betweenness {c['betweenness']:.2f}, PageRank {c['pagerank']*100:.1f}%). "
+                "Centrality measures network position, not involvement or guilt."
+            )
+            influencers.append({
+                "rank": idx,
+                "entity_id": item["entity_id"],
+                "entity_type": item["entity_type"],
+                "value": item["value"],
+                "centrality": c,
+                "combined_score": item["combined_score"],
+                "community_id": item["community_id"],
+                "community_label": item["community_label"],
+                "linked_cases_count": item["linked_cases_count"],
+                "bridge_clusters_count": item["bridge_clusters_count"],
+                "explanation": explanation,
+                "disposition": "INVESTIGATIVE_LEAD_NOT_FACT",
+            })
+
+        return {
+            "case_id": case_id,
+            "influencers": influencers,
+            "communities": comm_result["communities"],
+            "method": "greedy_modularity+weighted_centrality",
+        }
 
     def shortest_path(self, entity_a: str, entity_b: str) -> dict[str, Any]:
         graph = self._network(include_cases=True)
@@ -375,6 +506,30 @@ class InMemoryGraphStore:
         self.alerts[alert_id] = alert
         return alert
 
+    def detect_anomalies(self, case_id: str | None = None) -> list[dict[str, Any]]:
+        from app.services.anomaly_detector import AnomalyDetector
+
+        return AnomalyDetector(self).detect(case_id=case_id, statuses=self.anomaly_statuses)
+
+    def acknowledge_anomaly(self, anomaly_id: str) -> dict[str, Any]:
+        anomalies = self.detect_anomalies()
+        match = next((item for item in anomalies if item["id"] == anomaly_id), None)
+        if not match:
+            raise KeyError("Anomaly alert not found")
+        self.anomaly_statuses[anomaly_id] = AlertStatus.ACKNOWLEDGED.value
+        updated = {**match, "status": AlertStatus.ACKNOWLEDGED.value}
+        self._persist_alert({
+            "id": updated["id"],
+            "case_ids": updated["case_ids"],
+            "shared_entity_ids": updated["entity_ids"],
+            "severity": updated["severity"],
+            "status": updated["status"],
+            "title": updated["title"],
+            "explanation": updated["reason"],
+            "created_at": updated["created_at"],
+        })
+        return updated
+
     # Hooks used by the Neo4j-backed subclass.
     def _persist_entity(self, entity: dict[str, Any], case_id: str) -> None:
         return None
@@ -434,7 +589,10 @@ class Neo4jGraphStore(InMemoryGraphStore):
                 alert = dict(row["alert"])
                 alert["case_ids"] = list(alert.get("case_ids", []))
                 alert["shared_entity_ids"] = list(alert.get("shared_entity_ids", []))
-                self.alerts[alert["id"]] = alert
+                if str(alert.get("id", "")).startswith("anom-"):
+                    self.anomaly_statuses[alert["id"]] = alert.get("status", AlertStatus.NEW.value)
+                else:
+                    self.alerts[alert["id"]] = alert
 
     def _persist_entity(self, entity: dict[str, Any], case_id: str) -> None:
         if not self.repo:

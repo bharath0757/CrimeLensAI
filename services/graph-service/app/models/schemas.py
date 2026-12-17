@@ -4,11 +4,13 @@ from app.models import EntityType
 from app.models.evidence import RelationshipEvidence
 
 ALLOWED_RELATIONSHIP_TYPES = {
-    "USES", "OWNS", "LOCATED_AT", "WORKS_FOR", "CONTACTED", 
-    "TRANSACTED", "CO_LOCATED", "RELATED", "ASSOCIATED", 
+    "USES", "OWNS", "LOCATED_AT", "WORKS_FOR", "CONTACTED",
+    "TRANSACTED", "CO_LOCATED", "RELATED", "ASSOCIATED", "ASSOCIATED_WITH",
     "USED_PHONE", "CO_OCCURS", "CALLED", "TRANSFERRED_TO",
     "INVOLVED_IN", "COMMUNICATED_WITH", "TRANSFERRED_FUNDS",
-    "HAS_ACCOUNT", "REGISTERED_TO"
+    "HAS_ACCOUNT", "REGISTERED_TO",
+    "FOLLOWS", "MENTIONS", "SEEN_AT", "PRIOR_OFFENCE_IN",
+    "LINKED_BY_INTEL", "OPERATES_HANDLE", "REPORTED_BY",
 }
 
 class EntityUpsertRequest(BaseModel):
@@ -86,6 +88,28 @@ class CentralityResponse(BaseModel):
     centrality: CentralityMetrics
     explanation: str
 
+
+class InfluencerItem(BaseModel):
+    rank: int
+    entity_id: str
+    entity_type: str
+    value: str
+    centrality: CentralityMetrics
+    combined_score: float
+    community_id: int | None = None
+    community_label: str | None = None
+    linked_cases_count: int = 1
+    bridge_clusters_count: int = 0
+    explanation: str
+    disposition: str = "INVESTIGATIVE_LEAD_NOT_FACT"
+
+
+class InfluencersResponse(BaseModel):
+    case_id: str | None = None
+    influencers: list[InfluencerItem] = Field(default_factory=list)
+    communities: list["Community"] = Field(default_factory=list)
+    method: str = "greedy_modularity+weighted_centrality"
+
 class CommunityMember(BaseModel):
     entity_id: str
     entity_type: str
@@ -125,3 +149,6 @@ class HealthResponse(BaseModel):
     version: str
     neo4j: str
     backend: str
+
+
+InfluencersResponse.model_rebuild()

@@ -13,4 +13,7 @@ def normalized_entity_value(entity_type: str, value: str) -> str:
         return re.sub(r"\D", "", value)
     if entity_type in {"PAN", "PASSPORT", "VEHICLE"}:
         return re.sub(r"[^A-Za-z0-9]", "", value).upper()
+    if entity_type == "SOCIAL_HANDLE":
+        cleaned = " ".join(value.split()).lower()
+        return cleaned if cleaned.startswith("@") else f"@{cleaned}"
     return " ".join(value.split()).casefold()

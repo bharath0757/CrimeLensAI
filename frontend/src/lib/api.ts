@@ -18,8 +18,17 @@ import { platform } from "../adapters/platform";
 import type { AuthToken, CaseInput, CaseRecord, EvidenceDocument, ExtractionPreview, ProcessResult, UserProfile } from "./contracts";
 import { SESSION_EXPIRED_EVENT } from "./auth-events";
 import type { DashboardOverview, DashboardMetrics, ConnectionAlert, ConnectionAlertPage } from "./contracts";
-import type { CaseLinkageResponse } from "./contracts";
-import type { IngestionReceipt } from "./contracts";
+import type {
+  AnomalyAlert,
+  CaseAnomaliesResponse,
+  CaseCommunitiesResponse,
+  CaseInfluencersResponse,
+  CaseInsightsResponse,
+  CaseLinkageResponse,
+  DashboardAnomaliesResponse,
+  EntityBriefResponse,
+} from "./contracts";
+import type { IngestionReceipt, StructuredEvidenceKind } from "./contracts";
 
 const PRODUCTION_API_ORIGIN = "https://crimelensai-lmsi.onrender.com";
 const configuredApiOrigin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
@@ -32,9 +41,13 @@ const configuredHost = (() => {
 })();
 const isLocalApiOrigin = configuredHost === "localhost" || configuredHost === "0.0.0.0" ||
   configuredHost === "[::1]" || configuredHost.startsWith("127.");
-const API_BASE_URL = import.meta.env.PROD && (!configuredApiOrigin || isLocalApiOrigin)
-  ? PRODUCTION_API_ORIGIN
-  : configuredApiOrigin;
+const runtimeHost = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+const isLocalBrowserHost = runtimeHost === "localhost" || runtimeHost === "127.0.0.1" || runtimeHost === "[::1]";
+const API_BASE_URL = configuredApiOrigin === "/" || (isLocalBrowserHost && !configuredApiOrigin)
+  ? ""
+  : import.meta.env.PROD && (!configuredApiOrigin || isLocalApiOrigin)
+    ? PRODUCTION_API_ORIGIN
+    : configuredApiOrigin;
 const TOKEN_KEY = "crimelens_auth_token";
 
 /**
@@ -276,7 +289,7 @@ export const api = {
 
   // Ingestion
   ingestion: {
-    upload: (caseId: string, kind: "cdr" | "transactions", file: File) => {
+    upload: (caseId: string, kind: StructuredEvidenceKind, file: File) => {
       const body = new FormData();
       body.append("file", file);
       return request<IngestionReceipt>(`/api/v1/cases/${encodeURIComponent(caseId)}/ingestion/csv?kind=${kind}`, { method: "POST", body });
@@ -306,6 +319,15 @@ export const api = {
       }
     },
     acknowledge: (id: string) => request<ConnectionAlert>(`/api/v1/dashboard/alerts/${encodeURIComponent(id)}/acknowledge`, { method: "POST" }),
+    anomalies: async (signal?: AbortSignal, offset = 0) => {
+      try {
+        return await request<DashboardAnomaliesResponse>(`/api/v1/dashboard/anomalies?offset=${offset}&limit=20`, { signal });
+      } catch (error) {
+        if (!hasStatus(error, 404)) throw error;
+        return { total: 0, unread: 0, items: [], available: false };
+      }
+    },
+    acknowledgeAnomaly: (id: string) => request<AnomalyAlert>(`/api/v1/dashboard/anomalies/${encodeURIComponent(id)}/acknowledge`, { method: "POST" }),
   },
 
   extraction: {
@@ -333,10 +355,21 @@ export const api = {
   graph: {
     getCaseGraph: (caseId: string) => request(`/api/v1/cases/${caseId}/graph`),
     getCaseLinkage: (caseId: string) => request<CaseLinkageResponse>(`/api/v1/cases/${caseId}/linkage`),
+    getCaseInsights: (caseId: string) => request<CaseInsightsResponse>(`/api/v1/cases/${caseId}/insights`),
+    getCaseInfluencers: (caseId: string, limit = 10) => request<CaseInfluencersResponse>(`/api/v1/cases/${caseId}/influencers?limit=${limit}`),
+    getCaseCommunities: (caseId: string) => request<CaseCommunitiesResponse>(`/api/v1/cases/${caseId}/communities`),
+    getCaseAnomalies: (caseId: string) => request<CaseAnomaliesResponse>(`/api/v1/cases/${caseId}/anomalies`),
+    getShortestPath: (caseId: string, sourceEntityId: string, targetEntityId: string) =>
+      request(`/api/v1/cases/${caseId}/graph/shortest-path?source_entity_id=${encodeURIComponent(sourceEntityId)}&target_entity_id=${encodeURIComponent(targetEntityId)}`),
   },
 
   // Entities
   entities: {
+    listByCase: (caseId: string, limit = 100) =>
+      request<{ total: number; items: Array<{ id: string; name: string; entity_type: string; confidence_score: number; review_status: string }> }>(
+        `/api/v1/cases/${encodeURIComponent(caseId)}/entities?limit=${limit}`,
+      ),
+    getBrief: (entityId: string) => request<EntityBriefResponse>(`/api/v1/entities/${encodeURIComponent(entityId)}/brief`),
     confirm: (id: string) => request(`/api/v1/entities/${id}/confirm`, { method: "POST" }),
     reject: (id: string) => request(`/api/v1/entities/${id}/reject`, { method: "POST" }),
   },

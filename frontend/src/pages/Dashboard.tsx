@@ -76,6 +76,108 @@ function ConnectionNotifications() {
   </section>;
 }
 
+function AnomalyAlertsPanel() {
+  const { user } = useAuth();
+  const [offset, setOffset] = useState(0);
+  const load = useCallback((signal: AbortSignal) => api.dashboard.anomalies(signal, offset), [offset]);
+  const anomalies = useLiveResource(load);
+  const [acknowledging, setAcknowledging] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
+  const busy = useRef(false);
+
+  const acknowledge = async (id: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    setAcknowledging(id);
+    setActionError("");
+    try {
+      await api.dashboard.acknowledgeAnomaly(id);
+      await anomalies.refresh();
+    } catch (failure) {
+      setActionError(errorMessage(failure));
+    } finally {
+      busy.current = false;
+      setAcknowledging(null);
+    }
+  };
+
+  if (anomalies.data?.available === false) return null;
+
+  return <section className={panel} aria-label="Suspicious pattern and anomaly alerts">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-lg font-semibold">Suspicious pattern &amp; anomaly alerts</h2>
+        <p className="mt-1 text-sm text-surface-600 dark:text-surface-300">
+          Rule-based CDR, transaction, cross-entity, and spatio-temporal signals (secondary Isolation Forest outlier score when available).
+        </p>
+      </div>
+      <button className={button} disabled={anomalies.loading} onClick={() => void anomalies.refresh()}>Refresh anomalies</button>
+    </div>
+    <p className="my-3 text-sm font-medium" role="status">
+      {anomalies.data ? `${anomalies.data.unread} unacknowledged anomalies` : anomalies.loading ? "Scanning network patterns…" : "Anomaly queue unavailable"}
+    </p>
+    {anomalies.error && <p role="alert" className="my-3 text-sm text-red-700 dark:text-red-300">Anomalies could not refresh: {anomalies.error}</p>}
+    {actionError && <p role="alert" className="my-3 text-sm text-red-700 dark:text-red-300">Acknowledgement failed: {actionError}</p>}
+    {anomalies.data?.items.length === 0 && <p className="py-2 text-sm text-surface-600 dark:text-surface-300">No suspicious pattern alerts detected for your accessible cases.</p>}
+    <div className="grid gap-3 md:grid-cols-2">
+      {anomalies.data?.items.map(item => {
+        const primaryCase = item.case_ids[0] || "";
+        const primaryEntity = item.entity_ids[0] || "";
+        const jumpTo = primaryCase
+          ? `/network?caseId=${encodeURIComponent(primaryCase)}${primaryEntity ? `&highlight=${encodeURIComponent(primaryEntity)}` : ""}`
+          : "/network";
+        const sevClass = item.severity === "CRITICAL"
+          ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200"
+          : item.severity === "HIGH"
+            ? "bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            : "bg-primary-100 text-primary-900 dark:bg-primary-950 dark:text-primary-200";
+        return <article key={item.id} className="rounded-lg border border-surface-200 p-4 space-y-2 dark:border-surface-700">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={`rounded px-2 py-0.5 text-xs font-semibold ${sevClass}`}>{item.severity}</span>
+              <span className="rounded bg-surface-100 px-2 py-0.5 text-xs font-medium dark:bg-surface-800">{item.category}</span>
+              <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                {item.disposition.replace(/_/g, " ")}
+              </span>
+            </div>
+            <span className="text-xs font-medium">{item.status === "NEW" ? "New" : "Acknowledged"}</span>
+          </div>
+          <h3 className="font-semibold text-sm">{item.title}</h3>
+          <p className="text-sm text-surface-700 dark:text-surface-300 break-words">{item.reason}</p>
+          <div className="flex flex-wrap items-center gap-2 text-xs text-surface-600 dark:text-surface-400">
+            {item.entity_labels && item.entity_labels.length > 0 && (
+              <span>Entities: {item.entity_labels.slice(0, 4).join(", ")}</span>
+            )}
+            {typeof item.ml_outlier_score === "number" && (
+              <span className="rounded bg-surface-100 px-1.5 py-0.5 dark:bg-surface-800">
+                IForest score: {item.ml_outlier_score.toFixed(2)}
+              </span>
+            )}
+            {item.evidence_refs.length > 0 && (
+              <span>{item.evidence_refs.length} evidence ref(s)</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 pt-1">
+            <Link to={jumpTo} className="text-sm font-medium text-primary-600 underline dark:text-primary-300">
+              Jump to graph
+            </Link>
+            {item.status === "NEW" && user?.role !== "ANALYST" && (
+              <button className={button} disabled={acknowledging !== null || anomalies.loading} onClick={() => void acknowledge(item.id)}>
+                {acknowledging === item.id ? "Recording…" : "Acknowledge"}
+              </button>
+            )}
+          </div>
+        </article>;
+      })}
+    </div>
+    {anomalies.data && anomalies.data.total > 20 && <div className="mt-3 flex items-center gap-3">
+      <button className={button} disabled={offset === 0 || anomalies.loading} onClick={() => setOffset(Math.max(0, offset - 20))}>Previous anomalies</button>
+      <span className="text-sm">Page {offset / 20 + 1}</span>
+      <button className={button} disabled={offset + 20 >= anomalies.data.total || anomalies.loading} onClick={() => setOffset(offset + 20)}>Next anomalies</button>
+    </div>}
+  </section>;
+}
+
 export function Dashboard() {
   const overview = useLiveResource(api.dashboard.overview);
   const metrics = overview.data?.metrics;
@@ -102,6 +204,7 @@ export function Dashboard() {
     </div>
     {metrics && <p className="text-sm">{integer.format(metrics.total_entities)} extracted entities · {integer.format(metrics.pending_reviews)} awaiting review. Shared identifiers suggest leads; human verification is required.</p>}
     <ConnectionNotifications />
+    <AnomalyAlertsPanel />
     {overview.data && <>
       <div className="grid gap-4 md:grid-cols-3">
         <BarChart title="Cases by status" values={overview.data.statistics.cases_by_status} />

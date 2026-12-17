@@ -83,3 +83,17 @@ test("analysts cannot submit evidence", () => {
   expect(screen.getByText(/Analysts have read-only access/)).toBeVisible();
   expect(api.ingestion.upload).not.toHaveBeenCalled();
 });
+
+test("supports criminal history, surveillance, social media, and intelligence evidence types", () => {
+  open();
+  const select = screen.getByLabelText("Evidence type");
+  for (const [kind, colText] of [
+    ["criminal_history", /ipc_section/],
+    ["surveillance", /observation/],
+    ["social_media", /mentioned_handle/],
+    ["intelligence", /risk_indicator/],
+  ] as const) {
+    fireEvent.change(select, { target: { value: kind } });
+    expect(screen.getByText(colText)).toBeVisible();
+  }
+});

@@ -100,3 +100,19 @@ class TestExplanations:
                 break
         resp = populated_analytics_service.get_centrality(phone_id)
         assert len(resp.explanation) > 10  # Not trivially empty
+
+
+class TestInfluencers:
+    def test_influencers_ranks_bridge_entities_with_explanation(self, populated_analytics_service):
+        resp = populated_analytics_service.get_influencers("CASE-001", limit=5)
+        assert resp.case_id == "CASE-001"
+        assert len(resp.influencers) >= 2
+        top = resp.influencers[0]
+        assert top.rank == 1
+        assert top.combined_score > 0
+        assert top.disposition == "INVESTIGATIVE_LEAD_NOT_FACT"
+        assert "network influence" in top.explanation.lower()
+        assert len(resp.communities) >= 1
+        # Both phone (+919876543210) and vehicle (AP39AB1234) bridge 2 cases
+        top_values = {item.value for item in resp.influencers[:2]}
+        assert "+919876543210" in top_values or "AP39AB1234" in top_values

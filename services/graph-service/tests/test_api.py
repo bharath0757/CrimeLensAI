@@ -110,6 +110,20 @@ class TestCommunitiesEndpoint:
         assert resp.status_code == 200
 
 
+class TestInfluencersEndpoint:
+    def test_influencers_returns_ranked_entities(self, client):
+        client.post("/api/v1/entities", json={"case_id": "INF-1", "entity_type": "PERSON", "value": "Asha Rao"})
+        client.post("/api/v1/entities", json={"case_id": "INF-1", "entity_type": "PHONE", "value": "9811122233"})
+        client.post("/api/v1/entities", json={"case_id": "INF-2", "entity_type": "PHONE", "value": "9811122233"})
+        resp = client.get("/api/v1/influencers/INF-1", params={"limit": 5})
+        assert resp.status_code == 200
+        data = resp.json()
+        assert data["case_id"] == "INF-1"
+        assert data["influencers"][0]["value"] == "9811122233"
+        assert data["influencers"][0]["linked_cases_count"] == 2
+        assert data["influencers"][0]["community_label"] is not None
+
+
 class TestShortestPathEndpoint:
     def test_shortest_path_missing_entities(self, client):
         resp = client.get("/api/v1/shortest-path", params={

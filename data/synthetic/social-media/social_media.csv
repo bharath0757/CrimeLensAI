@@ -1,0 +1,63 @@
+post_id,case_id,handle,platform,author_name,mentioned_handle,timestamp,content,phone,location,interaction_type
+SM-DEMO-001,DEMO-FIR-001,@suresh_courier_ops,Telegram,Suresh Sharma,@kanpur_dispatch_2618,2026-01-15T20:10:00Z,Drop parcels and KYC link updates routed via Lucknow hub.,9000990189,Lucknow,MENTIONS
+SM-DEMO-002,DEMO-FIR-001,@suresh_courier_ops,Telegram,Suresh Sharma,@mule_ops_hyd,2026-01-16T09:05:00Z,Following mule payout channel.,9000990189,Lucknow,FOLLOWS
+SM-SYN-0001,FIR-2026-0001,@aarav_agarwal_01,Telegram,Aarav Agarwal,@broker_cluster_01,2026-01-01T00:15:00Z,Coordinated drop near Bengaluru Central.,+917000000000,Bengaluru Central,FOLLOWS
+SM-SYN-0002,FIR-2026-0002,@deepak_agarwal_02,X,Deepak Agarwal,@broker_cluster_02,2026-01-02T03:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917000039595,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0003,FIR-2026-0003,@kavya_agarwal_03,Telegram,Kavya Agarwal,@broker_cluster_03,2026-01-03T06:15:00Z,Coordinated drop near Charminar Hyderabad.,+917000079190,Charminar Hyderabad,MENTIONS
+SM-SYN-0004,FIR-2026-0004,@pooja_agarwal_04,X,Pooja Agarwal,@broker_cluster_04,2026-01-04T09:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917000118785,Gomti Nagar Lucknow,FOLLOWS
+SM-SYN-0005,FIR-2026-0005,@rakesh_agarwal_05,Telegram,Rakesh Agarwal,@broker_cluster_05,2026-01-05T12:15:00Z,Coordinated drop near Howrah Kolkata.,+917000158380,Howrah Kolkata,MENTIONS
+SM-SYN-0006,FIR-2026-0006,@shreya_agarwal_06,X,Shreya Agarwal,@broker_cluster_06,2026-01-06T15:15:00Z,Coordinated drop near Indiranagar Bengaluru.,+917000197975,Indiranagar Bengaluru,MENTIONS
+SM-SYN-0007,FIR-2026-0007,@aarav_bansal_07,Telegram,Aarav Bansal,@broker_cluster_07,2026-01-07T18:15:00Z,Coordinated drop near Kochi Marine Drive.,+917000237570,Kochi Marine Drive,FOLLOWS
+SM-SYN-0008,FIR-2026-0008,@deepak_bansal_08,X,Deepak Bansal,@broker_cluster_08,2026-01-08T21:15:00Z,Coordinated drop near Mumbai Central.,+917000277165,Mumbai Central,MENTIONS
+SM-SYN-0009,FIR-2026-0009,@kavya_bansal_09,Telegram,Kavya Bansal,@broker_cluster_09,2026-01-09T00:15:00Z,Coordinated drop near Pune Camp.,+917000316760,Pune Camp,MENTIONS
+SM-SYN-0010,FIR-2026-0010,@pooja_bansal_10,X,Pooja Bansal,@broker_cluster_10,2026-01-10T03:15:00Z,Coordinated drop near Sector 17 Chandigarh.,+917000356355,Sector 17 Chandigarh,FOLLOWS
+SM-SYN-0011,FIR-2026-0011,@rakesh_bansal_11,Telegram,Rakesh Bansal,@broker_cluster_11,2026-01-11T06:15:00Z,Coordinated drop near T Nagar Chennai.,+917000395950,T Nagar Chennai,MENTIONS
+SM-SYN-0012,FIR-2026-0012,@shreya_bansal_12,X,Shreya Bansal,@broker_cluster_12,2026-01-12T09:15:00Z,Coordinated drop near Vaishali Ghaziabad.,+917000435545,Vaishali Ghaziabad,MENTIONS
+SM-SYN-0013,FIR-2026-0013,@aarav_chauhan_13,Telegram,Aarav Chauhan,@broker_cluster_01,2026-01-13T12:15:00Z,Coordinated drop near Bengaluru Central.,+917000475140,Bengaluru Central,FOLLOWS
+SM-SYN-0014,FIR-2026-0014,@deepak_chauhan_14,X,Deepak Chauhan,@broker_cluster_02,2026-01-14T15:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917000514735,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0015,FIR-2026-0015,@kavya_chauhan_15,Telegram,Kavya Chauhan,@broker_cluster_03,2026-01-15T18:15:00Z,Coordinated drop near Charminar Hyderabad.,+917000554330,Charminar Hyderabad,MENTIONS
+SM-SYN-0016,FIR-2026-0016,@pooja_chauhan_16,X,Pooja Chauhan,@broker_cluster_04,2026-01-16T21:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917000593925,Gomti Nagar Lucknow,FOLLOWS
+SM-SYN-0017,FIR-2026-0017,@rakesh_chauhan_17,Telegram,Rakesh Chauhan,@broker_cluster_05,2026-01-17T00:15:00Z,Coordinated drop near Howrah Kolkata.,+917000633520,Howrah Kolkata,MENTIONS
+SM-SYN-0018,FIR-2026-0018,@shreya_chauhan_18,X,Shreya Chauhan,@broker_cluster_06,2026-01-18T03:15:00Z,Coordinated drop near Indiranagar Bengaluru.,+917000673115,Indiranagar Bengaluru,MENTIONS
+SM-SYN-0019,FIR-2026-0019,@aarav_das_19,Telegram,Aarav Das,@broker_cluster_07,2026-01-19T06:15:00Z,Coordinated drop near Kochi Marine Drive.,+917000712710,Kochi Marine Drive,FOLLOWS
+SM-SYN-0020,FIR-2026-0020,@deepak_das_20,X,Deepak Das,@broker_cluster_08,2026-01-20T09:15:00Z,Coordinated drop near Mumbai Central.,+917000752305,Mumbai Central,MENTIONS
+SM-SYN-0021,FIR-2026-0021,@kavya_das_21,Telegram,Kavya Das,@broker_cluster_09,2026-01-21T12:15:00Z,Coordinated drop near Pune Camp.,+917000791900,Pune Camp,MENTIONS
+SM-SYN-0022,FIR-2026-0022,@pooja_das_22,X,Pooja Das,@broker_cluster_10,2026-01-22T15:15:00Z,Coordinated drop near Sector 17 Chandigarh.,+917000831495,Sector 17 Chandigarh,FOLLOWS
+SM-SYN-0023,FIR-2026-0023,@rakesh_das_23,Telegram,Rakesh Das,@broker_cluster_11,2026-01-23T18:15:00Z,Coordinated drop near T Nagar Chennai.,+917000871090,T Nagar Chennai,MENTIONS
+SM-SYN-0024,FIR-2026-0024,@shreya_das_24,X,Shreya Das,@broker_cluster_12,2026-01-24T21:15:00Z,Coordinated drop near Vaishali Ghaziabad.,+917000910685,Vaishali Ghaziabad,MENTIONS
+SM-SYN-0025,FIR-2026-0025,@aarav_gupta_25,Telegram,Aarav Gupta,@broker_cluster_01,2026-01-25T00:15:00Z,Coordinated drop near Bengaluru Central.,+917000950280,Bengaluru Central,FOLLOWS
+SM-SYN-0026,FIR-2026-0026,@deepak_gupta_26,X,Deepak Gupta,@broker_cluster_02,2026-01-01T03:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917000989875,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0027,FIR-2026-0027,@kavya_gupta_27,Telegram,Kavya Gupta,@broker_cluster_03,2026-01-02T06:15:00Z,Coordinated drop near Charminar Hyderabad.,+917001029470,Charminar Hyderabad,MENTIONS
+SM-SYN-0028,FIR-2026-0028,@pooja_gupta_28,X,Pooja Gupta,@broker_cluster_04,2026-01-03T09:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917001069065,Gomti Nagar Lucknow,FOLLOWS
+SM-SYN-0029,FIR-2026-0029,@rakesh_gupta_29,Telegram,Rakesh Gupta,@broker_cluster_05,2026-01-04T12:15:00Z,Coordinated drop near Howrah Kolkata.,+917001108660,Howrah Kolkata,MENTIONS
+SM-SYN-0030,FIR-2026-0030,@shreya_gupta_30,X,Shreya Gupta,@broker_cluster_06,2026-01-05T15:15:00Z,Coordinated drop near Indiranagar Bengaluru.,+917001148255,Indiranagar Bengaluru,MENTIONS
+SM-SYN-0031,FIR-2026-0031,@aarav_iyer_31,Telegram,Aarav Iyer,@broker_cluster_07,2026-01-06T18:15:00Z,Coordinated drop near Kochi Marine Drive.,+917001187850,Kochi Marine Drive,FOLLOWS
+SM-SYN-0032,FIR-2026-0032,@deepak_iyer_32,X,Deepak Iyer,@broker_cluster_08,2026-01-07T21:15:00Z,Coordinated drop near Mumbai Central.,+917001227445,Mumbai Central,MENTIONS
+SM-SYN-0033,FIR-2026-0033,@kavya_iyer_33,Telegram,Kavya Iyer,@broker_cluster_09,2026-01-08T00:15:00Z,Coordinated drop near Pune Camp.,+917001267040,Pune Camp,MENTIONS
+SM-SYN-0034,FIR-2026-0034,@pooja_iyer_34,X,Pooja Iyer,@broker_cluster_10,2026-01-09T03:15:00Z,Coordinated drop near Sector 17 Chandigarh.,+917001306635,Sector 17 Chandigarh,FOLLOWS
+SM-SYN-0035,FIR-2026-0035,@rakesh_iyer_35,Telegram,Rakesh Iyer,@broker_cluster_11,2026-01-10T06:15:00Z,Coordinated drop near T Nagar Chennai.,+917001346230,T Nagar Chennai,MENTIONS
+SM-SYN-0036,FIR-2026-0036,@shreya_iyer_36,X,Shreya Iyer,@broker_cluster_12,2026-01-11T09:15:00Z,Coordinated drop near Vaishali Ghaziabad.,+917001385825,Vaishali Ghaziabad,MENTIONS
+SM-SYN-0037,FIR-2026-0037,@aarav_jain_37,Telegram,Aarav Jain,@broker_cluster_01,2026-01-12T12:15:00Z,Coordinated drop near Bengaluru Central.,+917001425420,Bengaluru Central,FOLLOWS
+SM-SYN-0038,FIR-2026-0038,@deepak_jain_38,X,Deepak Jain,@broker_cluster_02,2026-01-13T15:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917001465015,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0039,FIR-2026-0039,@kavya_jain_39,Telegram,Kavya Jain,@broker_cluster_03,2026-01-14T18:15:00Z,Coordinated drop near Charminar Hyderabad.,+917001504610,Charminar Hyderabad,MENTIONS
+SM-SYN-0040,FIR-2026-0040,@pooja_jain_40,X,Pooja Jain,@broker_cluster_04,2026-01-15T21:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917001544205,Gomti Nagar Lucknow,FOLLOWS
+SM-SYN-0041,FIR-2026-0041,@aditi_agarwal_41,Telegram,Aditi Agarwal,@broker_cluster_05,2026-01-16T00:15:00Z,Coordinated drop near Bengaluru Central.,+917000007919,Bengaluru Central,MENTIONS
+SM-SYN-0042,FIR-2026-0042,@divya_agarwal_42,X,Divya Agarwal,@broker_cluster_06,2026-01-17T03:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917000047514,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0043,FIR-2026-0043,@manoj_agarwal_43,Telegram,Manoj Agarwal,@broker_cluster_07,2026-01-18T06:15:00Z,Coordinated drop near Charminar Hyderabad.,+917000087109,Charminar Hyderabad,FOLLOWS
+SM-SYN-0044,FIR-2026-0044,@pranav_agarwal_44,X,Pranav Agarwal,@broker_cluster_08,2026-01-19T09:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917000126704,Gomti Nagar Lucknow,MENTIONS
+SM-SYN-0045,FIR-2026-0045,@riya_agarwal_45,Telegram,Riya Agarwal,@broker_cluster_09,2026-01-20T12:15:00Z,Coordinated drop near Howrah Kolkata.,+917000166299,Howrah Kolkata,MENTIONS
+SM-SYN-0046,FIR-2026-0046,@suresh_agarwal_46,X,Suresh Agarwal,@broker_cluster_10,2026-01-21T15:15:00Z,Coordinated drop near Indiranagar Bengaluru.,+917000205894,Indiranagar Bengaluru,FOLLOWS
+SM-SYN-0047,FIR-2026-0047,@aditi_bansal_47,Telegram,Aditi Bansal,@broker_cluster_11,2026-01-22T18:15:00Z,Coordinated drop near Kochi Marine Drive.,+917000245489,Kochi Marine Drive,MENTIONS
+SM-SYN-0048,FIR-2026-0048,@divya_bansal_48,X,Divya Bansal,@broker_cluster_12,2026-01-23T21:15:00Z,Coordinated drop near Mumbai Central.,+917000285084,Mumbai Central,MENTIONS
+SM-SYN-0049,FIR-2026-0049,@manoj_bansal_49,Telegram,Manoj Bansal,@broker_cluster_01,2026-01-24T00:15:00Z,Coordinated drop near Pune Camp.,+917000324679,Pune Camp,FOLLOWS
+SM-SYN-0050,FIR-2026-0050,@pranav_bansal_50,X,Pranav Bansal,@broker_cluster_02,2026-01-25T03:15:00Z,Coordinated drop near Sector 17 Chandigarh.,+917000364274,Sector 17 Chandigarh,MENTIONS
+SM-SYN-0051,FIR-2026-0051,@riya_bansal_51,Telegram,Riya Bansal,@broker_cluster_03,2026-01-01T06:15:00Z,Coordinated drop near T Nagar Chennai.,+917000403869,T Nagar Chennai,MENTIONS
+SM-SYN-0052,FIR-2026-0052,@suresh_bansal_52,X,Suresh Bansal,@broker_cluster_04,2026-01-02T09:15:00Z,Coordinated drop near Vaishali Ghaziabad.,+917000443464,Vaishali Ghaziabad,FOLLOWS
+SM-SYN-0053,FIR-2026-0053,@aditi_chauhan_53,Telegram,Aditi Chauhan,@broker_cluster_05,2026-01-03T12:15:00Z,Coordinated drop near Bengaluru Central.,+917000483059,Bengaluru Central,MENTIONS
+SM-SYN-0054,FIR-2026-0054,@divya_chauhan_54,X,Divya Chauhan,@broker_cluster_06,2026-01-04T15:15:00Z,Coordinated drop near Chandni Chowk Delhi.,+917000522654,Chandni Chowk Delhi,MENTIONS
+SM-SYN-0055,FIR-2026-0055,@manoj_chauhan_55,Telegram,Manoj Chauhan,@broker_cluster_07,2026-01-05T18:15:00Z,Coordinated drop near Charminar Hyderabad.,+917000562249,Charminar Hyderabad,FOLLOWS
+SM-SYN-0056,FIR-2026-0056,@pranav_chauhan_56,X,Pranav Chauhan,@broker_cluster_08,2026-01-06T21:15:00Z,Coordinated drop near Gomti Nagar Lucknow.,+917000601844,Gomti Nagar Lucknow,MENTIONS
+SM-SYN-0057,FIR-2026-0057,@riya_chauhan_57,Telegram,Riya Chauhan,@broker_cluster_09,2026-01-07T00:15:00Z,Coordinated drop near Howrah Kolkata.,+917000641439,Howrah Kolkata,MENTIONS
+SM-SYN-0058,FIR-2026-0058,@suresh_chauhan_58,X,Suresh Chauhan,@broker_cluster_10,2026-01-08T03:15:00Z,Coordinated drop near Indiranagar Bengaluru.,+917000681034,Indiranagar Bengaluru,FOLLOWS
+SM-SYN-0059,FIR-2026-0059,@aditi_das_59,Telegram,Aditi Das,@broker_cluster_11,2026-01-09T06:15:00Z,Coordinated drop near Kochi Marine Drive.,+917000720629,Kochi Marine Drive,MENTIONS
+SM-SYN-0060,FIR-2026-0060,@divya_das_60,X,Divya Das,@broker_cluster_12,2026-01-10T09:15:00Z,Coordinated drop near Mumbai Central.,+917000760224,Mumbai Central,MENTIONS

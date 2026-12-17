@@ -49,6 +49,85 @@ export interface CaseLinkageResponse {
   source: string;
 }
 
+export interface CentralityMetrics {
+  degree: number;
+  betweenness: number;
+  pagerank: number;
+}
+
+export interface InfluentialPerson {
+  rank?: number;
+  entity_id: string;
+  name: string;
+  entity_type: "PERSON" | string;
+  centrality: CentralityMetrics;
+  combined_score?: number;
+  community_id?: number | null;
+  community_label?: string | null;
+  linked_cases_count?: number;
+  bridge_clusters_count?: number;
+  explanation: string;
+  disposition?: "INVESTIGATIVE_LEAD_NOT_FACT" | string;
+  is_masked?: boolean;
+}
+
+export interface NetworkCommunity {
+  community_id: number;
+  label: string;
+  size: number;
+  entity_ids: string[];
+  case_ids: string[];
+  summary?: string;
+}
+
+export interface CaseInfluencersResponse {
+  case_id: string;
+  influencers: InfluentialPerson[];
+  communities: NetworkCommunity[];
+  method: string;
+  disclaimer: string;
+}
+
+export interface CaseCommunitiesResponse {
+  case_id: string;
+  communities: NetworkCommunity[];
+  method: string;
+  total_communities: number;
+}
+
+export interface CaseInsightPattern {
+  pattern_type: string;
+  case_ids: string[];
+  confidence: number;
+  supporting_entity_ids: string[];
+  explanation: string;
+  disposition: "INVESTIGATIVE_LEAD_NOT_FACT" | string;
+}
+
+export interface LinkCandidate {
+  source_entity_id: string;
+  target_entity_id: string;
+  source_name?: string;
+  target_name?: string;
+  confidence: number;
+  common_neighbor_ids: string[];
+  explanation: string;
+  method?: string;
+  disposition: "INVESTIGATIVE_LEAD_NOT_FACT" | string;
+}
+
+export interface CaseInsightsResponse {
+  case_id: string;
+  influential_people: InfluentialPerson[];
+  patterns: CaseInsightPattern[];
+  /** Optional while older graph services expose candidates only as pattern cards. */
+  link_candidates?: LinkCandidate[];
+  communities?: NetworkCommunity[];
+  status: "complete" | "partial" | "unavailable" | string;
+  warnings: string[];
+  disclaimer: string;
+}
+
 export interface ExtractionMention {
   entity_id: string;
   entity_type: string;
@@ -124,11 +203,19 @@ export interface ConnectionAlertPage {
   available?: boolean;
 }
 
+export type StructuredEvidenceKind =
+  | "cdr"
+  | "transactions"
+  | "criminal_history"
+  | "surveillance"
+  | "social_media"
+  | "intelligence";
+
 export interface IngestionReceipt {
   id: string;
   case_id: string;
   document_id: string;
-  kind: "cdr" | "transactions";
+  kind: StructuredEvidenceKind;
   source_sha256: string;
   record_count: number;
   inserted_records: number;
@@ -139,4 +226,110 @@ export interface IngestionReceipt {
   created_at: string;
   completed_at: string | null;
   last_error: string | null;
+}
+
+export interface AnomalyEvidenceRef {
+  record_id: string;
+  source_type: string;
+  timestamp: string;
+  detail: string;
+}
+
+export interface AnomalyAlert {
+  id: string;
+  detector: string;
+  category: string;
+  severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | string;
+  confidence: number;
+  ml_outlier_score?: number | null;
+  title: string;
+  reason: string;
+  case_ids: string[];
+  entity_ids: string[];
+  entity_labels?: string[];
+  edge_ids: string[];
+  evidence_refs: AnomalyEvidenceRef[];
+  disposition: "INVESTIGATIVE_LEAD_NOT_FACT" | string;
+  status: "NEW" | "ACKNOWLEDGED" | string;
+  created_at: string;
+}
+
+export interface DashboardAnomaliesResponse {
+  total: number;
+  unread: number;
+  items: AnomalyAlert[];
+  available?: boolean;
+}
+
+export interface CaseAnomaliesResponse {
+  case_id: string;
+  total: number;
+  unread: number;
+  anomalies: AnomalyAlert[];
+  disclaimer: string;
+}
+
+export interface BriefSourceEvidence {
+  document_id?: string | null;
+  source_field: string;
+  row_number?: number | null;
+  column?: string | null;
+  start_offset?: number | null;
+  end_offset?: number | null;
+  source_sha256?: string | null;
+  value: string;
+}
+
+export interface BriefRelationshipItem {
+  id: string;
+  direction: "OUTGOING" | "INCOMING" | string;
+  relationship_type: string;
+  peer_id: string;
+  peer_name: string;
+  peer_type: string;
+  description?: string | null;
+  confidence_score: number;
+  is_masked?: boolean;
+}
+
+export interface BriefLinkedCaseItem {
+  case_id: string;
+  case_number: string;
+  title: string;
+  link_strength: number;
+  explanation: string;
+}
+
+export interface BriefShortestPathItem {
+  target_entity_id: string;
+  target_name: string;
+  target_type: string;
+  path_found: boolean;
+  hop_count: number;
+  steps: Array<{
+    source_label: string;
+    relationship_type: string;
+    target_label: string;
+    confidence?: number;
+  }>;
+  summary: string;
+}
+
+export interface EntityBriefResponse {
+  entity_id: string;
+  case_id: string;
+  name: string;
+  entity_type: string;
+  description?: string | null;
+  confidence_score: number;
+  review_status: string;
+  is_masked: boolean;
+  centrality?: InfluentialPerson | null;
+  linked_cases: BriefLinkedCaseItem[];
+  relationships: BriefRelationshipItem[];
+  active_anomalies: AnomalyAlert[];
+  source_evidence: BriefSourceEvidence[];
+  shortest_paths: BriefShortestPathItem[];
+  disposition: "INVESTIGATIVE_LEAD_NOT_FACT" | string;
+  disclaimer: string;
 }

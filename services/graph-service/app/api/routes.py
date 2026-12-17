@@ -49,9 +49,21 @@ def get_entity_centrality(entity_id: str) -> dict:
 
 
 @router.get("/communities")
-def detect_communities() -> dict:
+def detect_communities(case_id: str | None = None) -> dict:
     """Detect connected criminal-network communities."""
-    return analytics_service.detect_communities().model_dump()
+    return analytics_service.detect_communities(case_id=case_id).model_dump()
+
+
+@router.get("/influencers")
+def list_global_influencers(limit: int = Query(default=10, ge=1, le=50)) -> dict:
+    """Rank top-N influential entities across the full network."""
+    return analytics_service.get_influencers(case_id=None, limit=limit).model_dump()
+
+
+@router.get("/influencers/{case_id}")
+def list_case_influencers(case_id: str, limit: int = Query(default=10, ge=1, le=50)) -> dict:
+    """Rank top-N influential entities for a case network."""
+    return analytics_service.get_influencers(case_id=case_id, limit=limit).model_dump()
 
 
 @router.get("/shortest-path")
@@ -99,6 +111,27 @@ def acknowledge_alert(alert_id: str) -> dict:
     """Mark an officer alert as acknowledged."""
     try:
         return {"alert": store.acknowledge_alert(alert_id)}
+    except KeyError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
+@router.get("/anomalies")
+def list_anomalies(case_id: str | None = None) -> dict:
+    """Detect and list explainable rule-based + Isolation Forest anomaly alerts."""
+    return {"anomalies": store.detect_anomalies(case_id=case_id)}
+
+
+@router.get("/anomalies/{case_id}")
+def list_case_anomalies(case_id: str) -> dict:
+    """Detect anomalies scoped to a specific case."""
+    return {"case_id": case_id, "anomalies": store.detect_anomalies(case_id=case_id)}
+
+
+@router.post("/anomalies/{anomaly_id}/acknowledge")
+def acknowledge_anomaly(anomaly_id: str) -> dict:
+    """Persistently acknowledge a detected anomaly alert."""
+    try:
+        return {"anomaly": store.acknowledge_anomaly(anomaly_id)}
     except KeyError as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 

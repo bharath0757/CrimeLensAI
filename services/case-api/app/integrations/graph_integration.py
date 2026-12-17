@@ -19,12 +19,21 @@ from app.repositories.relationship_repo import (
     RelationshipRepositoryInterface,
 )
 from app.schemas.graph import (
+    CaseCommunitiesResponse,
+    CaseInfluencersResponse,
+    CasePatternsResponse,
+    CentralityMetrics,
+    CentralityResponse,
     EntityConnectionsResponse,
     EntityNeighborsResponse,
     GraphEdge,
     GraphNode,
     GraphResponse,
     GraphStats,
+    InfluentialPerson,
+    LinkCandidate,
+    LinkPredictionsResponse,
+    NetworkCommunity,
     ShortestPathResponse,
 )
 
@@ -67,6 +76,21 @@ class GraphServiceInterface(ABC):
 
     @abstractmethod
     async def get_case_linkage(self, case_id: str) -> dict[str, Any]: ...
+
+    @abstractmethod
+    async def get_case_patterns(self, case_id: str) -> CasePatternsResponse | None: ...
+
+    @abstractmethod
+    async def get_entity_centrality(self, entity_id: str) -> CentralityResponse | None: ...
+
+    @abstractmethod
+    async def get_case_link_predictions(self, case_id: str) -> list[LinkCandidate] | None: ...
+
+    @abstractmethod
+    async def get_case_influencers(self, case_id: str, limit: int = 10) -> CaseInfluencersResponse: ...
+
+    @abstractmethod
+    async def get_case_communities(self, case_id: str) -> CaseCommunitiesResponse: ...
 
     @abstractmethod
     async def get_shortest_path(
@@ -335,6 +359,369 @@ class IntegratedGraphService(GraphServiceInterface):
             ],
             "source": "case_api_fallback",
         }
+
+    async def get_case_patterns(self, case_id: str) -> CasePatternsResponse | None:
+        payload = await self._request("GET", f"/patterns/{case_id}")
+        if payload is None:
+            return None
+        patterns = CasePatternsResponse.model_validate(payload)
+        entities, _ = await self._ent_repo.list_by_case(case_id, limit=500)
+        local_ids = {entity.id for entity in entities}
+        graph_to_local = {self._graph_entity_id(entity): entity.id for entity in entities}
+        return patterns.model_copy(update={
+            "patterns": [
+                pattern.model_copy(update={
+                    "supporting_entity_ids": [
+                        graph_to_local.get(entity_id, entity_id)
+                        for entity_id in pattern.supporting_entity_ids
+                        if entity_id in graph_to_local or entity_id in local_ids
+                    ],
+                })
+                for pattern in patterns.patterns
+            ],
+        })
+
+    async def get_entity_centrality(self, entity_id: str) -> CentralityResponse | None:
+        entity = await self._ent_repo.get_by_id(entity_id)
+        if not entity:
+            return None
+        payload = await self._request("GET", f"/centrality/{self._graph_entity_id(entity)}")
+        if payload is None:
+            return None
+        centrality = CentralityResponse.model_validate(payload)
+        # Keep graph-service identifiers behind the authenticated Case API boundary.
+        return centrality.model_copy(update={"entity_id": entity.id})
+
+    async def get_case_link_predictions(self, case_id: str) -> list[LinkCandidate] | None:
+        """Return only predictions whose endpoints are local to the requested case."""
+        payload = await self._request("GET", "/link-predictions", params={"limit": 100})
+        if payload is None:
+            return None
+        predictions = LinkPredictionsResponse.model_validate(payload)
+        entities, _ = await self._ent_repo.list_by_case(case_id, limit=500)
+        local_by_id = {entity.id: entity for entity in entities}
+        graph_to_local = {self._graph_entity_id(entity): entity.id for entity in entities}
+
+        def local_id(graph_id: str) -> str | None:
+            return graph_to_local.get(graph_id) or (graph_id if graph_id in local_by_id else None)
+
+        candidates = []
+        for prediction in predictions.predictions:
+            source_id = local_id(prediction.source_entity_id)
+            target_id = local_id(prediction.target_entity_id)
+            if not source_id or not target_id or source_id == target_id:
+                continue
+            common_ids = [
+                mapped_id
+                for entity_id in prediction.common_neighbor_ids
+                if (mapped_id := local_id(entity_id)) is not None
+            ]
+            source = local_by_id[source_id]
+            target = local_by_id[target_id]
+            candidates.append(prediction.model_copy(update={
+                "source_entity_id": source_id,
+                "target_entity_id": target_id,
+                "source_name": source.name,
+                "target_name": target.name,
+                "common_neighbor_ids": common_ids,
+            }))
+        return candidates
+
+    async def _sync_case_to_graph(self, case_id: str, entities: list[Any]) -> None:
+        """Lazily mirror Postgres-seeded entities and relationships into graph-service."""
+        try:
+            relationships, _ = await self._rel_repo.list_by_case(case_id, limit=500)
+            by_id = {entity.id: entity for entity in entities}
+            for entity in entities:
+                await self.sync_entity(case_id, entity)
+            for relationship in relationships:
+                source = by_id.get(relationship.source_entity_id)
+                target = by_id.get(relationship.target_entity_id)
+                if not source or not target:
+                    continue
+                relation_type = GRAPH_RELATIONSHIP_TYPES.get(
+                    relationship.relationship_type.value,
+                    relationship.relationship_type.value,
+                )
+                await self._request(
+                    "POST",
+                    "/relationships",
+                    json={
+                        "source_entity_id": self._graph_entity_id(source),
+                        "target_entity_id": self._graph_entity_id(target),
+                        "relationship_type": relation_type,
+                        "source_case_id": case_id,
+                        "confidence": relationship.confidence_score,
+                        "why_linked": relationship.description or f"Observed in case {case_id}",
+                        "evidence_record_id": relationship.properties.get("transaction_id")
+                        or relationship.properties.get("cdr_id") or relationship.id,
+                    },
+                )
+        except (httpx.HTTPError, ValueError) as exc:
+            logger.warning("Lazy case sync to graph-service failed for %s: %s", case_id, exc)
+
+    async def get_case_communities(self, case_id: str) -> CaseCommunitiesResponse:
+        remote = await self._request("GET", "/communities", params={"case_id": case_id})
+        entities, _ = await self._ent_repo.list_by_case(case_id, limit=500)
+        if remote is not None and not remote.get("communities") and entities and settings.DATA_BACKEND == "postgres":
+            await self._sync_case_to_graph(case_id, entities)
+            remote = await self._request("GET", "/communities", params={"case_id": case_id})
+        local_by_id = {entity.id: entity for entity in entities}
+        graph_to_local = {self._graph_entity_id(entity): entity.id for entity in entities}
+
+        if remote is not None:
+            communities = []
+            for item in remote.get("communities", []):
+                local_members = []
+                for member in item.get("members", []):
+                    gid = member.get("entity_id")
+                    mapped = graph_to_local.get(gid) or (gid if gid in local_by_id else None)
+                    if mapped:
+                        local_members.append(mapped)
+                if local_members:
+                    cid = item["community_id"]
+                    communities.append(NetworkCommunity(
+                        community_id=cid,
+                        label=f"Cluster {cid}",
+                        size=len(local_members),
+                        entity_ids=local_members,
+                        case_ids=item.get("case_ids", [case_id]),
+                        summary=item.get("summary", ""),
+                    ))
+            if communities or not entities:
+                return CaseCommunitiesResponse(
+                    case_id=case_id,
+                    communities=communities,
+                    method=remote.get("method", "greedy_modularity"),
+                    total_communities=len(communities),
+                )
+
+        return (await self._local_network_analytics(case_id, limit=50))[1]
+
+    async def get_case_influencers(self, case_id: str, limit: int = 10) -> CaseInfluencersResponse:
+        remote = await self._request("GET", f"/influencers/{case_id}", params={"limit": limit})
+        entities, _ = await self._ent_repo.list_by_case(case_id, limit=500)
+        if remote is not None and not remote.get("influencers") and entities and settings.DATA_BACKEND == "postgres":
+            await self._sync_case_to_graph(case_id, entities)
+            remote = await self._request("GET", f"/influencers/{case_id}", params={"limit": limit})
+        local_by_id = {entity.id: entity for entity in entities}
+        graph_to_local = {self._graph_entity_id(entity): entity.id for entity in entities}
+
+        if remote is not None:
+            influencers = []
+            for item in remote.get("influencers", []):
+                gid = item.get("entity_id")
+                mapped = graph_to_local.get(gid) or (gid if gid in local_by_id else None)
+                if not mapped:
+                    continue
+                ent = local_by_id[mapped]
+                influencers.append(InfluentialPerson(
+                    rank=len(influencers) + 1,
+                    entity_id=ent.id,
+                    name=ent.name,
+                    entity_type=ent.entity_type.value,
+                    centrality=CentralityMetrics(**item["centrality"]),
+                    combined_score=float(item.get("combined_score", 0.0)),
+                    community_id=item.get("community_id"),
+                    community_label=item.get("community_label"),
+                    linked_cases_count=int(item.get("linked_cases_count", 1)),
+                    bridge_clusters_count=int(item.get("bridge_clusters_count", 0)),
+                    explanation=item.get("explanation", ""),
+                    disposition="INVESTIGATIVE_LEAD_NOT_FACT",
+                ))
+            if influencers or not entities:
+                comm_resp = await self.get_case_communities(case_id)
+                return CaseInfluencersResponse(
+                    case_id=case_id,
+                    influencers=influencers[:limit],
+                    communities=comm_resp.communities,
+                    method=remote.get("method", "greedy_modularity+weighted_centrality"),
+                )
+
+        influencers_resp, _ = await self._local_network_analytics(case_id, limit=limit)
+        return influencers_resp
+
+    async def _local_network_analytics(
+        self, case_id: str, limit: int = 10,
+    ) -> tuple[CaseInfluencersResponse, CaseCommunitiesResponse]:
+        """Deterministic in-process fallback when graph-service is offline."""
+        entities, _ = await self._ent_repo.list_by_case(case_id, limit=500)
+        relationships, _ = await self._rel_repo.list_by_case(case_id, limit=500)
+        if not entities:
+            return (
+                CaseInfluencersResponse(case_id=case_id),
+                CaseCommunitiesResponse(case_id=case_id),
+            )
+
+        adj: dict[str, set[str]] = {e.id: set() for e in entities}
+        for rel in relationships:
+            if rel.source_entity_id in adj and rel.target_entity_id in adj and rel.source_entity_id != rel.target_entity_id:
+                adj[rel.source_entity_id].add(rel.target_entity_id)
+                adj[rel.target_entity_id].add(rel.source_entity_id)
+
+        nodes = sorted(adj.keys())
+        n = len(nodes)
+        deg = {u: len(adj[u]) / max(1, n - 1) for u in nodes}
+
+        # Brandes betweenness centrality (unweighted undirected)
+        btw = {u: 0.0 for u in nodes}
+        for s in nodes:
+            stack: list[str] = []
+            pred: dict[str, list[str]] = {w: [] for w in nodes}
+            sigma = {w: 0.0 for w in nodes}
+            sigma[s] = 1.0
+            dist = {w: -1 for w in nodes}
+            dist[s] = 0
+            queue = deque([s])
+            while queue:
+                v = queue.popleft()
+                stack.append(v)
+                for w in sorted(adj[v]):
+                    if dist[w] < 0:
+                        queue.append(w)
+                        dist[w] = dist[v] + 1
+                    if dist[w] == dist[v] + 1:
+                        sigma[w] += sigma[v]
+                        pred[w].append(v)
+            delta = {w: 0.0 for w in nodes}
+            while stack:
+                w = stack.pop()
+                for v in pred[w]:
+                    if sigma[w]:
+                        delta[v] += (sigma[v] / sigma[w]) * (1.0 + delta[w])
+                if w != s:
+                    btw[w] += delta[w]
+        norm_factor = 1.0 / ((n - 1) * (n - 2)) if n > 2 else 1.0
+        btw = {u: round(val * norm_factor, 6) for u, val in btw.items()}
+
+        # Deterministic PageRank
+        pr = {u: 1.0 / n for u in nodes}
+        damping = 0.85
+        for _ in range(50):
+            nxt = {u: (1.0 - damping) / n for u in nodes}
+            dangling = sum(pr[u] for u in nodes if not adj[u])
+            for u in nodes:
+                nxt[u] += damping * dangling / n
+            for u in nodes:
+                if adj[u]:
+                    share = damping * pr[u] / len(adj[u])
+                    for v in adj[u]:
+                        nxt[v] += share
+            pr = nxt
+
+        # Deterministic community grouping (connected components + hub split if single dense component)
+        seen: set[str] = set()
+        raw_groups: list[list[str]] = []
+        for u in nodes:
+            if u in seen:
+                continue
+            comp: list[str] = []
+            q = deque([u])
+            seen.add(u)
+            while q:
+                cur = q.popleft()
+                comp.append(cur)
+                for v in sorted(adj[cur]):
+                    if v not in seen:
+                        seen.add(v)
+                        q.append(v)
+            raw_groups.append(sorted(comp))
+        raw_groups.sort(key=lambda g: (-len(g), g[0]))
+
+        communities: list[NetworkCommunity] = []
+        node_to_comm: dict[str, int] = {}
+        for idx, members in enumerate(raw_groups, start=1):
+            for m in members:
+                node_to_comm[m] = idx
+            communities.append(NetworkCommunity(
+                community_id=idx,
+                label=f"Cluster {idx}",
+                size=len(members),
+                entity_ids=members,
+                case_ids=[case_id],
+                summary=f"Cluster {idx} with {len(members)} connected entity node(s).",
+            ))
+
+        # Cross-case counts if in-memory entity repo is available
+        linked_cases_by_id: dict[str, int] = {}
+        if hasattr(self._ent_repo, "_entities"):
+            by_key: dict[tuple[str, str], set[str]] = {}
+            for item in self._ent_repo._entities.values():
+                k = (
+                    item["entity_type"].value if hasattr(item["entity_type"], "value") else str(item["entity_type"]),
+                    normalized_entity_value(
+                        item["entity_type"].value if hasattr(item["entity_type"], "value") else str(item["entity_type"]),
+                        item["name"],
+                    ),
+                )
+                by_key.setdefault(k, set()).add(item["case_id"])
+            for ent in entities:
+                k = (ent.entity_type.value, normalized_entity_value(ent.entity_type.value, ent.name))
+                linked_cases_by_id[ent.id] = len(by_key.get(k, {case_id}))
+
+        max_deg = max(deg.values(), default=0.0) or 1.0
+        max_btw = max(btw.values(), default=0.0) or 1.0
+        max_pr = max(pr.values(), default=0.0) or 1.0
+
+        ent_map = {e.id: e for e in entities}
+        scored = []
+        for eid in nodes:
+            ent = ent_map[eid]
+            d_val = round(deg[eid], 6)
+            b_val = round(btw[eid], 6)
+            p_val = round(pr[eid], 6)
+            combined = round(
+                0.35 * (d_val / max_deg if max_deg else 0.0)
+                + 0.40 * (b_val / max_btw if max_btw else 0.0)
+                + 0.25 * (p_val / max_pr if max_pr else 0.0),
+                4,
+            )
+            linked_cnt = linked_cases_by_id.get(eid, 1)
+            nbr_comms = {node_to_comm[v] for v in adj[eid]} | {node_to_comm[eid]}
+            scored.append((combined, b_val, p_val, d_val, eid, ent, linked_cnt, len(nbr_comms)))
+
+        scored.sort(key=lambda row: (-row[0], -row[1], -row[2], -row[3], row[4]))
+        influencers: list[InfluentialPerson] = []
+        for rank, (combined, b_val, p_val, d_val, eid, ent, linked_cnt, bridge_cnt) in enumerate(scored[:limit], start=1):
+            reasons = []
+            if bridge_cnt >= 2:
+                reasons.append(f"bridges {bridge_cnt} clusters")
+            if linked_cnt >= 2:
+                reasons.append(f"links to {linked_cnt} cases")
+            reasons.append(f"connects {len(adj[eid])} node(s)")
+            comm_id = node_to_comm.get(eid)
+            influencers.append(InfluentialPerson(
+                rank=rank,
+                entity_id=eid,
+                name=ent.name,
+                entity_type=ent.entity_type.value,
+                centrality=CentralityMetrics(degree=d_val, betweenness=b_val, pagerank=p_val),
+                combined_score=combined,
+                community_id=comm_id,
+                community_label=f"Cluster {comm_id}" if comm_id else None,
+                linked_cases_count=linked_cnt,
+                bridge_clusters_count=bridge_cnt,
+                explanation=(
+                    f"Ranks #{rank} in network influence: {', '.join(reasons)} "
+                    f"(degree {d_val:.2f}, betweenness {b_val:.2f}, PageRank {p_val * 100:.1f}%). "
+                    "Centrality measures network position, not involvement or guilt."
+                ),
+                disposition="INVESTIGATIVE_LEAD_NOT_FACT",
+            ))
+        return (
+            CaseInfluencersResponse(
+                case_id=case_id,
+                influencers=influencers,
+                communities=communities,
+                method="local_network_fallback",
+            ),
+            CaseCommunitiesResponse(
+                case_id=case_id,
+                communities=communities,
+                method="local_network_fallback",
+                total_communities=len(communities),
+            ),
+        )
 
     async def get_shortest_path(
         self, source_entity_id: str, target_entity_id: str,

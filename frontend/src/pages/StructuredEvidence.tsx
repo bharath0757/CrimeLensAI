@@ -2,7 +2,40 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { api, errorMessage } from "../lib/api";
-import type { CaseRecord, IngestionReceipt } from "../lib/contracts";
+import type { CaseRecord, IngestionReceipt, StructuredEvidenceKind } from "../lib/contracts";
+
+const EVIDENCE_COLUMNS: Record<StructuredEvidenceKind, { label: string; required: string; optional: string }> = {
+  cdr: {
+    label: "Call detail records (CDR)",
+    required: "caller, receiver, timestamp, duration, tower, IMEI",
+    optional: "case_id, cdr_id",
+  },
+  transactions: {
+    label: "Financial transactions",
+    required: "sender, receiver, amount, UPI, timestamp, transaction_id",
+    optional: "case_id, transaction_type, description",
+  },
+  criminal_history: {
+    label: "Criminal history records",
+    required: "record_id, person_name, offence_type, ipc_section, arrest_date, status, district",
+    optional: "case_id, phone, vehicle, notes",
+  },
+  surveillance: {
+    label: "Surveillance reports",
+    required: "report_id, subject_name, location, timestamp, observation",
+    optional: "case_id, phone, vehicle, officer_unit",
+  },
+  social_media: {
+    label: "Social media intelligence",
+    required: "post_id, handle, platform, author_name, mentioned_handle, timestamp, content",
+    optional: "case_id, phone, location, interaction_type",
+  },
+  intelligence: {
+    label: "Intelligence agency reports",
+    required: "intel_id, agency, subject_name, risk_indicator, timestamp, summary",
+    optional: "case_id, phone, vehicle, location, organization",
+  },
+};
 
 const panel = "rounded-xl border border-surface-200 bg-white p-5 dark:border-surface-800 dark:bg-surface-900";
 const control = "w-full rounded-lg border border-surface-300 bg-white p-3 dark:border-surface-700 dark:bg-surface-950";
@@ -17,7 +50,7 @@ export function StructuredEvidence() {
   const [search, setSearch] = useState("");
   const [caseError, setCaseError] = useState("");
   const [caseLoading, setCaseLoading] = useState(true);
-  const [kind, setKind] = useState<"cdr" | "transactions">("cdr");
+  const [kind, setKind] = useState<StructuredEvidenceKind>("cdr");
   const [file, setFile] = useState<File | null>(null);
   const [receipt, setReceipt] = useState<IngestionReceipt>();
   const [error, setError] = useState("");
@@ -83,8 +116,8 @@ export function StructuredEvidence() {
   const matchingReceipt = receipt?.id === batchId && receipt.case_id === caseId ? receipt : undefined;
   const displayedKind = matchingReceipt?.kind ?? kind;
   return <div className="space-y-6 text-surface-900 dark:text-surface-100">
-    <header><h1 className="text-2xl font-bold">Structured evidence</h1><p className="mt-2 text-sm">Import call records or financial transactions into an existing investigation.</p></header>
-    <Link className="text-primary-600 underline dark:text-primary-300" to="/cases/new">Need a case first? Upload an FIR</Link>
+    <header><h1 className="text-2xl font-bold">Structured evidence</h1><p className="mt-2 text-sm">Import call records, financial transactions, criminal history, surveillance logs, social media intelligence, or agency reports into an existing investigation.</p></header>
+    <Link className="text-primary-600 underline dark:text-primary-300" to="/cases/new">Need a case first? Upload an FIR or police report</Link>
     {caseError && <p role="alert">Case search unavailable: {caseError}</p>}
     <form aria-label="Import evidence" onSubmit={event => void upload(event)} className={`${panel} space-y-4`}>
       <label className="block">Search accessible cases<input className={`${control} mt-2`} value={search} onChange={event => setSearch(event.target.value)} placeholder="Case number or title" disabled={busy || Boolean(batchId)} /></label>
@@ -94,8 +127,10 @@ export function StructuredEvidence() {
         {cases.map(item => <option key={item.id} value={item.id}>{item.case_number} — {item.title}</option>)}
       </select></label>
       <p className="text-xs">Search covers the backend case catalogue; up to 100 matches are shown.</p>
-      <label className="block">Evidence type<select className={`${control} mt-2`} value={displayedKind} onChange={event => setKind(event.target.value as "cdr" | "transactions")} disabled={busy || Boolean(batchId)}><option value="cdr">Call detail records</option><option value="transactions">Financial transactions</option></select></label>
-      <p className="break-words text-sm">Required CSV columns: <code>{displayedKind === "cdr" ? "caller, receiver, timestamp, duration, tower, IMEI" : "sender, receiver, amount, UPI, timestamp, transaction_id"}</code></p>
+      <label className="block">Evidence type<select className={`${control} mt-2`} value={displayedKind} onChange={event => setKind(event.target.value as StructuredEvidenceKind)} disabled={busy || Boolean(batchId)}>
+        {Object.entries(EVIDENCE_COLUMNS).map(([key, meta]) => <option key={key} value={key}>{meta.label}</option>)}
+      </select></label>
+      <p className="break-words text-sm">Required CSV columns: <code>{EVIDENCE_COLUMNS[displayedKind].required}</code> · Optional: <code>{EVIDENCE_COLUMNS[displayedKind].optional}</code></p>
       <p className="text-sm">UTF-8 CSV, maximum 20,000 rows / 10 MiB. Timestamps need a timezone. Amounts are INR with at most two decimal places. Optional case_id must match the selected case. CDR IDs are recommended; without them, identical call records are deduplicated by content.</p>
       {!batchId && <>
         <label className="block">CSV file<input type="file" accept=".csv,text/csv" className={`${control} mt-2`} disabled={busy} onChange={event => setFile(event.target.files?.[0] || null)} required /></label>

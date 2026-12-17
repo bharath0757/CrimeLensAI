@@ -15,7 +15,33 @@ ALIASES = {"caller_phone": "caller", "receiver_phone": "receiver", "duration_sec
 REQUIRED = {
     "cdr": {"caller", "receiver", "timestamp", "duration", "tower", "imei"},
     "transactions": {"sender", "receiver", "amount", "upi", "timestamp", "transaction_id"},
+    "criminal_history": {"record_id", "person_name", "offence_type", "ipc_section", "arrest_date", "status", "district"},
+    "surveillance": {"report_id", "subject_name", "location", "timestamp", "observation"},
+    "social_media": {"post_id", "handle", "platform", "author_name", "mentioned_handle", "timestamp", "content"},
+    "intelligence": {"intel_id", "agency", "subject_name", "risk_indicator", "timestamp", "summary"},
 }
+OPTIONAL = {
+    "cdr": {"case_id", "cdr_id"},
+    "transactions": {"case_id", "transaction_type", "description"},
+    "criminal_history": {"case_id", "phone", "vehicle", "notes"},
+    "surveillance": {"case_id", "phone", "vehicle", "officer_unit"},
+    "social_media": {"case_id", "phone", "location", "interaction_type"},
+    "intelligence": {"case_id", "phone", "vehicle", "location", "organization"},
+}
+
+
+def normalize_handle(value: str) -> str:
+    cleaned = value.strip().lower()
+    if not cleaned:
+        raise ValueError("Social handle must not be blank")
+    return cleaned if cleaned.startswith("@") else f"@{cleaned}"
+
+
+def normalize_vehicle(value: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9]", "", value).upper()
+    if len(cleaned) < 6:
+        raise ValueError("Vehicle registration must contain at least 6 alphanumeric characters")
+    return cleaned
 
 
 def phone(value: str) -> str:
@@ -74,7 +100,7 @@ def validate(request: ValidationRequest) -> ValidationResult:
                 raise ValueError("Evidence fields must be non-null strings or numbers")
             row = {key: str(value).strip() for key, value in raw.items()}
             missing = REQUIRED[request.kind] - row.keys()
-            optional = {"case_id", "cdr_id"} if request.kind == "cdr" else {"case_id", "transaction_type", "description"}
+            optional = OPTIONAL[request.kind]
             allowed = REQUIRED[request.kind] | optional
             if missing or row.keys() - allowed:
                 raise ValueError(f"Required headers: {', '.join(sorted(REQUIRED[request.kind]))}; optional: {', '.join(sorted(optional))}")
@@ -87,7 +113,8 @@ def validate(request: ValidationRequest) -> ValidationResult:
                     raise ValueError("IMEI must contain exactly 15 digits")
                 values = {"duration": row["duration"], "tower": row["tower"], "imei": row["imei"]}
                 identifier = row.get("cdr_id", "")
-            else:
+                ts_value = row["timestamp"]
+            elif request.kind == "transactions":
                 source, target = row["sender"], row["receiver"]
                 def payment_type(value):
                     if re.fullmatch(r"[0-9]{6,34}", value):
@@ -104,8 +131,96 @@ def validate(request: ValidationRequest) -> ValidationResult:
                 identifier = row["transaction_id"]
                 if not identifier:
                     raise ValueError("transaction_id must not be blank")
+                ts_value = row["timestamp"]
+            elif request.kind == "criminal_history":
+                identifier = row["record_id"]
+                if not identifier or not row["person_name"] or not row["offence_type"] or not row["ipc_section"]:
+                    raise ValueError("record_id, person_name, offence_type, and ipc_section are required")
+                source = " ".join(row["person_name"].split())
+                source_type = "PERSON"
+                target = f"{identifier}: {row['offence_type']} ({row['ipc_section']})"[:200]
+                target_type = "CRIMINAL_RECORD"
+                ts_value = row["arrest_date"] if "T" in row["arrest_date"] else f"{row['arrest_date']}T00:00:00Z"
+                aux = [{"entity_type": "LOCATION", "value": row["district"], "column": "district"},
+                       {"entity_type": "IPC_SECTION", "value": row["ipc_section"].upper(), "column": "ipc_section"}]
+                if row.get("phone"):
+                    aux.append({"entity_type": "PHONE_NUMBER", "value": phone(row["phone"]), "column": "phone"})
+                if row.get("vehicle"):
+                    aux.append({"entity_type": "VEHICLE", "value": normalize_vehicle(row["vehicle"]), "column": "vehicle"})
+                values = {
+                    "relationship_type": "PRIOR_OFFENCE_IN",
+                    "description": row.get("notes") or f"{row['offence_type']} ({row['status']}) in {row['district']}",
+                    "auxiliary_entities": aux,
+                    "metadata": {"offence_type": row["offence_type"], "ipc_section": row["ipc_section"], "status": row["status"], "district": row["district"]},
+                }
+            elif request.kind == "surveillance":
+                identifier = row["report_id"]
+                if not identifier or not row["subject_name"] or not row["location"]:
+                    raise ValueError("report_id, subject_name, and location are required")
+                source = " ".join(row["subject_name"].split())
+                source_type = "PERSON"
+                target = " ".join(row["location"].split())
+                target_type = "LOCATION"
+                ts_value = row["timestamp"]
+                aux = []
+                if row.get("phone"):
+                    aux.append({"entity_type": "PHONE_NUMBER", "value": phone(row["phone"]), "column": "phone"})
+                if row.get("vehicle"):
+                    aux.append({"entity_type": "VEHICLE", "value": normalize_vehicle(row["vehicle"]), "column": "vehicle"})
+                values = {
+                    "relationship_type": "SEEN_AT",
+                    "tower": target,
+                    "description": row["observation"],
+                    "auxiliary_entities": aux,
+                    "metadata": {k: row[k] for k in ("officer_unit", "observation") if row.get(k)},
+                }
+            elif request.kind == "social_media":
+                identifier = row["post_id"]
+                if not identifier or not row["author_name"]:
+                    raise ValueError("post_id and author_name are required")
+                source = normalize_handle(row["handle"])
+                target = normalize_handle(row["mentioned_handle"])
+                source_type = target_type = "SOCIAL_HANDLE"
+                ts_value = row["timestamp"]
+                interaction = (row.get("interaction_type") or "MENTIONS").strip().upper()
+                rel_type = "FOLLOWS" if interaction in {"FOLLOW", "FOLLOWS"} else "MENTIONS"
+                aux = [{"entity_type": "PERSON", "value": " ".join(row["author_name"].split()), "column": "author_name"}]
+                if row.get("phone"):
+                    aux.append({"entity_type": "PHONE_NUMBER", "value": phone(row["phone"]), "column": "phone"})
+                if row.get("location"):
+                    aux.append({"entity_type": "LOCATION", "value": " ".join(row["location"].split()), "column": "location"})
+                values = {
+                    "relationship_type": rel_type,
+                    "description": f"[{row['platform']}] {row['content']}"[:2000],
+                    "auxiliary_entities": aux,
+                    "metadata": {"platform": row["platform"], "author_name": row["author_name"]},
+                }
+            else:  # intelligence
+                identifier = row["intel_id"]
+                if not identifier or not row["subject_name"] or not row["agency"]:
+                    raise ValueError("intel_id, agency, and subject_name are required")
+                source = " ".join(row["subject_name"].split())
+                source_type = "PERSON"
+                target = f"{identifier}: {row['agency']} ({row['risk_indicator']})"[:200]
+                target_type = "INTELLIGENCE_REPORT"
+                ts_value = row["timestamp"]
+                aux = [{"entity_type": "ORGANIZATION", "value": " ".join(row["agency"].split()), "column": "agency"}]
+                if row.get("organization"):
+                    aux.append({"entity_type": "ORGANIZATION", "value": " ".join(row["organization"].split()), "column": "organization"})
+                if row.get("phone"):
+                    aux.append({"entity_type": "PHONE_NUMBER", "value": phone(row["phone"]), "column": "phone"})
+                if row.get("vehicle"):
+                    aux.append({"entity_type": "VEHICLE", "value": normalize_vehicle(row["vehicle"]), "column": "vehicle"})
+                if row.get("location"):
+                    aux.append({"entity_type": "LOCATION", "value": " ".join(row["location"].split()), "column": "location"})
+                values = {
+                    "relationship_type": "LINKED_BY_INTEL",
+                    "description": row["summary"][:2000],
+                    "auxiliary_entities": aux,
+                    "metadata": {"agency": row["agency"], "risk_indicator": row["risk_indicator"]},
+                }
             record = EvidenceRow(record_id=identifier or "derived", row_number=line, source=source, target=target,
-                                 source_type=source_type, target_type=target_type, timestamp=row["timestamp"], **values)
+                                 source_type=source_type, target_type=target_type, timestamp=ts_value, **values)
             content = record.model_dump(mode="json", exclude={"row_number", "record_id"})
             fingerprint = hashlib.sha256(json.dumps(content, sort_keys=True).encode()).hexdigest()
             if not identifier:

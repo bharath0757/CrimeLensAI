@@ -6,13 +6,14 @@ from uuid import uuid4
 
 import pytest
 from app.config import Settings
-from app.main import create_app
 from app.models import AppendRequest
 from app.store import LedgerStore, entries
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DatabaseError
+
+from app.main import create_app
 
 TEST_URL = os.getenv("LEDGER_TEST_POSTGRES_URL")
 pytestmark = pytest.mark.skipif(not TEST_URL, reason="Set LEDGER_TEST_POSTGRES_URL to an isolated PostgreSQL database")
@@ -47,12 +48,14 @@ def test_postgres_seed_counts():
     try:
         with engine.connect() as connection:
             counts = connection.execute(text(
-                "SELECT (SELECT count(*) FROM cases), (SELECT count(*) FROM cdr_records), "
+                "SELECT (SELECT count(*) FROM cases WHERE id NOT LIKE 'DEMO-%'), "
+                "(SELECT count(*) FROM cdr_records), "
                 "(SELECT count(*) FROM transactions)"
             )).one()
             assert tuple(counts) == (1000, 20_000, 20_000)
-            assert connection.execute(text("SELECT count(*) FROM relationships WHERE relationship_type='CALLED'")).scalar_one() == 20_000
-            assert connection.execute(text("SELECT count(*) FROM relationships WHERE relationship_type='TRANSFERRED_TO'")).scalar_one() == 20_000
+            assert connection.execute(text("SELECT count(*) FROM cases WHERE id LIKE 'DEMO-FIR-%'")).scalar_one() == 3
+            assert connection.execute(text("SELECT count(*) FROM relationships WHERE relationship_type='CALLED' AND case_id NOT LIKE 'DEMO-%'")).scalar_one() == 20_000
+            assert connection.execute(text("SELECT count(*) FROM relationships WHERE relationship_type='TRANSFERRED_TO' AND case_id NOT LIKE 'DEMO-%'")).scalar_one() == 20_000
     finally:
         engine.dispose()
 

@@ -1,0 +1,62 @@
+record_id,case_id,person_name,offence_type,ipc_section,arrest_date,status,district,phone,vehicle,notes
+CR-DEMO-001,DEMO-FIR-001,Suresh Sharma,Courier Phishing & Impersonation,IPC 420,2023-08-14,CHARGESHEETED,Lucknow,9000990189,UP 32 AB 2618,Prior cyber fraud arrest linked to Lucknow courier scam.
+CR-SYN-0001,FIR-2026-0001,Aarav Agarwal,Financial Fraud,IPC 420,2024-01-01,CHARGESHEETED,Bengaluru Central,+917000000000,DL01AB1000,Prior record linked to Aarav Agarwal in Bengaluru Central.
+CR-SYN-0002,FIR-2026-0002,Deepak Agarwal,Identity Spoofing,IPC 420,2024-02-02,CONVICTED,Chandni Chowk Delhi,+917000039595,KA02AB1007,Prior record linked to Deepak Agarwal in Chandni Chowk Delhi.
+CR-SYN-0003,FIR-2026-0003,Kavya Agarwal,Mule Account Laundering,IPC 420,2024-03-03,CHARGESHEETED,Charminar Hyderabad,+917000079190,MH03AB1014,Prior record linked to Kavya Agarwal in Charminar Hyderabad.
+CR-SYN-0004,FIR-2026-0004,Pooja Agarwal,SIM Box Operation,IPC 420,2024-04-04,CONVICTED,Gomti Nagar Lucknow,+917000118785,TN04AB1021,Prior record linked to Pooja Agarwal in Gomti Nagar Lucknow.
+CR-SYN-0005,FIR-2026-0005,Rakesh Agarwal,Financial Fraud,IPC 420,2024-05-05,CHARGESHEETED,Howrah Kolkata,+917000158380,TS05AB1028,Prior record linked to Rakesh Agarwal in Howrah Kolkata.
+CR-SYN-0006,FIR-2026-0006,Shreya Agarwal,Identity Spoofing,IPC 420,2024-06-06,CONVICTED,Indiranagar Bengaluru,+917000197975,UP06AB1035,Prior record linked to Shreya Agarwal in Indiranagar Bengaluru.
+CR-SYN-0007,FIR-2026-0007,Aarav Bansal,Mule Account Laundering,IPC 420,2024-07-07,CHARGESHEETED,Kochi Marine Drive,+917000237570,WB07AB1042,Prior record linked to Aarav Bansal in Kochi Marine Drive.
+CR-SYN-0008,FIR-2026-0008,Deepak Bansal,SIM Box Operation,IPC 420,2024-08-08,CONVICTED,Mumbai Central,+917000277165,GJ08AB1049,Prior record linked to Deepak Bansal in Mumbai Central.
+CR-SYN-0009,FIR-2026-0009,Kavya Bansal,Financial Fraud,IPC 420,2024-09-09,CHARGESHEETED,Pune Camp,+917000316760,RJ09AB1056,Prior record linked to Kavya Bansal in Pune Camp.
+CR-SYN-0010,FIR-2026-0010,Pooja Bansal,Identity Spoofing,IPC 420,2024-10-10,CONVICTED,Sector 17 Chandigarh,+917000356355,KL10AB1063,Prior record linked to Pooja Bansal in Sector 17 Chandigarh.
+CR-SYN-0011,FIR-2026-0011,Rakesh Bansal,Mule Account Laundering,IPC 420,2024-11-11,CHARGESHEETED,T Nagar Chennai,+917000395950,DL11AB1070,Prior record linked to Rakesh Bansal in T Nagar Chennai.
+CR-SYN-0012,FIR-2026-0012,Shreya Bansal,SIM Box Operation,IPC 420,2024-12-12,CONVICTED,Vaishali Ghaziabad,+917000435545,KA12AB1077,Prior record linked to Shreya Bansal in Vaishali Ghaziabad.
+CR-SYN-0013,FIR-2026-0013,Aarav Chauhan,Financial Fraud,IPC 420,2024-01-13,CHARGESHEETED,Bengaluru Central,+917000475140,MH13AB1084,Prior record linked to Aarav Chauhan in Bengaluru Central.
+CR-SYN-0014,FIR-2026-0014,Deepak Chauhan,Identity Spoofing,IPC 420,2024-02-14,CONVICTED,Chandni Chowk Delhi,+917000514735,TN14AB1091,Prior record linked to Deepak Chauhan in Chandni Chowk Delhi.
+CR-SYN-0015,FIR-2026-0015,Kavya Chauhan,Mule Account Laundering,IPC 420,2024-03-15,CHARGESHEETED,Charminar Hyderabad,+917000554330,TS15AB1098,Prior record linked to Kavya Chauhan in Charminar Hyderabad.
+CR-SYN-0016,FIR-2026-0016,Pooja Chauhan,SIM Box Operation,IPC 420,2024-04-16,CONVICTED,Gomti Nagar Lucknow,+917000593925,UP16AB1105,Prior record linked to Pooja Chauhan in Gomti Nagar Lucknow.
+CR-SYN-0017,FIR-2026-0017,Rakesh Chauhan,Financial Fraud,IPC 420,2024-05-17,CHARGESHEETED,Howrah Kolkata,+917000633520,WB17AB1112,Prior record linked to Rakesh Chauhan in Howrah Kolkata.
+CR-SYN-0018,FIR-2026-0018,Shreya Chauhan,Identity Spoofing,IPC 420,2024-06-18,CONVICTED,Indiranagar Bengaluru,+917000673115,GJ18AB1119,Prior record linked to Shreya Chauhan in Indiranagar Bengaluru.
+CR-SYN-0019,FIR-2026-0019,Aarav Das,Mule Account Laundering,IPC 420,2024-07-19,CHARGESHEETED,Kochi Marine Drive,+917000712710,RJ19AB1126,Prior record linked to Aarav Das in Kochi Marine Drive.
+CR-SYN-0020,FIR-2026-0020,Deepak Das,SIM Box Operation,IPC 420,2024-08-20,CONVICTED,Mumbai Central,+917000752305,KL20AB1133,Prior record linked to Deepak Das in Mumbai Central.
+CR-SYN-0021,FIR-2026-0021,Kavya Das,Financial Fraud,IPC 420,2024-09-21,CHARGESHEETED,Pune Camp,+917000791900,DL21AB1140,Prior record linked to Kavya Das in Pune Camp.
+CR-SYN-0022,FIR-2026-0022,Pooja Das,Identity Spoofing,IPC 420,2024-10-22,CONVICTED,Sector 17 Chandigarh,+917000831495,KA22AB1147,Prior record linked to Pooja Das in Sector 17 Chandigarh.
+CR-SYN-0023,FIR-2026-0023,Rakesh Das,Mule Account Laundering,IPC 420,2024-11-23,CHARGESHEETED,T Nagar Chennai,+917000871090,MH23AB1154,Prior record linked to Rakesh Das in T Nagar Chennai.
+CR-SYN-0024,FIR-2026-0024,Shreya Das,SIM Box Operation,IPC 420,2024-12-24,CONVICTED,Vaishali Ghaziabad,+917000910685,TN24AB1161,Prior record linked to Shreya Das in Vaishali Ghaziabad.
+CR-SYN-0025,FIR-2026-0025,Aarav Gupta,Financial Fraud,IPC 420,2024-01-25,CHARGESHEETED,Bengaluru Central,+917000950280,TS25AB1168,Prior record linked to Aarav Gupta in Bengaluru Central.
+CR-SYN-0026,FIR-2026-0026,Deepak Gupta,Identity Spoofing,IPC 420,2024-02-26,CONVICTED,Chandni Chowk Delhi,+917000989875,UP26AB1175,Prior record linked to Deepak Gupta in Chandni Chowk Delhi.
+CR-SYN-0027,FIR-2026-0027,Kavya Gupta,Mule Account Laundering,IPC 420,2024-03-27,CHARGESHEETED,Charminar Hyderabad,+917001029470,WB27AB1182,Prior record linked to Kavya Gupta in Charminar Hyderabad.
+CR-SYN-0028,FIR-2026-0028,Pooja Gupta,SIM Box Operation,IPC 420,2024-04-28,CONVICTED,Gomti Nagar Lucknow,+917001069065,GJ28AB1189,Prior record linked to Pooja Gupta in Gomti Nagar Lucknow.
+CR-SYN-0029,FIR-2026-0029,Rakesh Gupta,Financial Fraud,IPC 420,2024-05-01,CHARGESHEETED,Howrah Kolkata,+917001108660,RJ29AB1196,Prior record linked to Rakesh Gupta in Howrah Kolkata.
+CR-SYN-0030,FIR-2026-0030,Shreya Gupta,Identity Spoofing,IPC 420,2024-06-02,CONVICTED,Indiranagar Bengaluru,+917001148255,KL30AB1203,Prior record linked to Shreya Gupta in Indiranagar Bengaluru.
+CR-SYN-0031,FIR-2026-0031,Aarav Iyer,Mule Account Laundering,IPC 420,2024-07-03,CHARGESHEETED,Kochi Marine Drive,+917001187850,DL31AB1210,Prior record linked to Aarav Iyer in Kochi Marine Drive.
+CR-SYN-0032,FIR-2026-0032,Deepak Iyer,SIM Box Operation,IPC 420,2024-08-04,CONVICTED,Mumbai Central,+917001227445,KA32AB1217,Prior record linked to Deepak Iyer in Mumbai Central.
+CR-SYN-0033,FIR-2026-0033,Kavya Iyer,Financial Fraud,IPC 420,2024-09-05,CHARGESHEETED,Pune Camp,+917001267040,MH33AB1224,Prior record linked to Kavya Iyer in Pune Camp.
+CR-SYN-0034,FIR-2026-0034,Pooja Iyer,Identity Spoofing,IPC 420,2024-10-06,CONVICTED,Sector 17 Chandigarh,+917001306635,TN34AB1231,Prior record linked to Pooja Iyer in Sector 17 Chandigarh.
+CR-SYN-0035,FIR-2026-0035,Rakesh Iyer,Mule Account Laundering,IPC 420,2024-11-07,CHARGESHEETED,T Nagar Chennai,+917001346230,TS35AB1238,Prior record linked to Rakesh Iyer in T Nagar Chennai.
+CR-SYN-0036,FIR-2026-0036,Shreya Iyer,SIM Box Operation,IPC 420,2024-12-08,CONVICTED,Vaishali Ghaziabad,+917001385825,UP01AB1245,Prior record linked to Shreya Iyer in Vaishali Ghaziabad.
+CR-SYN-0037,FIR-2026-0037,Aarav Jain,Financial Fraud,IPC 420,2024-01-09,CHARGESHEETED,Bengaluru Central,+917001425420,WB02AB1252,Prior record linked to Aarav Jain in Bengaluru Central.
+CR-SYN-0038,FIR-2026-0038,Deepak Jain,Identity Spoofing,IPC 420,2024-02-10,CONVICTED,Chandni Chowk Delhi,+917001465015,GJ03AB1259,Prior record linked to Deepak Jain in Chandni Chowk Delhi.
+CR-SYN-0039,FIR-2026-0039,Kavya Jain,Mule Account Laundering,IPC 420,2024-03-11,CHARGESHEETED,Charminar Hyderabad,+917001504610,RJ04AB1266,Prior record linked to Kavya Jain in Charminar Hyderabad.
+CR-SYN-0040,FIR-2026-0040,Pooja Jain,SIM Box Operation,IPC 420,2024-04-12,CONVICTED,Gomti Nagar Lucknow,+917001544205,KL05AB1273,Prior record linked to Pooja Jain in Gomti Nagar Lucknow.
+CR-SYN-0041,FIR-2026-0041,Aditi Agarwal,Financial Fraud,IPC 420,2024-05-13,CHARGESHEETED,Bengaluru Central,+917000007919,DL01AB1001,Prior record linked to Aditi Agarwal in Bengaluru Central.
+CR-SYN-0042,FIR-2026-0042,Divya Agarwal,Identity Spoofing,IPC 420,2024-06-14,CONVICTED,Chandni Chowk Delhi,+917000047514,KA02AB1008,Prior record linked to Divya Agarwal in Chandni Chowk Delhi.
+CR-SYN-0043,FIR-2026-0043,Manoj Agarwal,Mule Account Laundering,IPC 420,2024-07-15,CHARGESHEETED,Charminar Hyderabad,+917000087109,MH03AB1015,Prior record linked to Manoj Agarwal in Charminar Hyderabad.
+CR-SYN-0044,FIR-2026-0044,Pranav Agarwal,SIM Box Operation,IPC 420,2024-08-16,CONVICTED,Gomti Nagar Lucknow,+917000126704,TN04AB1022,Prior record linked to Pranav Agarwal in Gomti Nagar Lucknow.
+CR-SYN-0045,FIR-2026-0045,Riya Agarwal,Financial Fraud,IPC 420,2024-09-17,CHARGESHEETED,Howrah Kolkata,+917000166299,TS05AB1029,Prior record linked to Riya Agarwal in Howrah Kolkata.
+CR-SYN-0046,FIR-2026-0046,Suresh Agarwal,Identity Spoofing,IPC 420,2024-10-18,CONVICTED,Indiranagar Bengaluru,+917000205894,UP06AB1036,Prior record linked to Suresh Agarwal in Indiranagar Bengaluru.
+CR-SYN-0047,FIR-2026-0047,Aditi Bansal,Mule Account Laundering,IPC 420,2024-11-19,CHARGESHEETED,Kochi Marine Drive,+917000245489,WB07AB1043,Prior record linked to Aditi Bansal in Kochi Marine Drive.
+CR-SYN-0048,FIR-2026-0048,Divya Bansal,SIM Box Operation,IPC 420,2024-12-20,CONVICTED,Mumbai Central,+917000285084,GJ08AB1050,Prior record linked to Divya Bansal in Mumbai Central.
+CR-SYN-0049,FIR-2026-0049,Manoj Bansal,Financial Fraud,IPC 420,2024-01-21,CHARGESHEETED,Pune Camp,+917000324679,RJ09AB1057,Prior record linked to Manoj Bansal in Pune Camp.
+CR-SYN-0050,FIR-2026-0050,Pranav Bansal,Identity Spoofing,IPC 420,2024-02-22,CONVICTED,Sector 17 Chandigarh,+917000364274,KL10AB1064,Prior record linked to Pranav Bansal in Sector 17 Chandigarh.
+CR-SYN-0051,FIR-2026-0051,Riya Bansal,Mule Account Laundering,IPC 420,2024-03-23,CHARGESHEETED,T Nagar Chennai,+917000403869,DL11AB1071,Prior record linked to Riya Bansal in T Nagar Chennai.
+CR-SYN-0052,FIR-2026-0052,Suresh Bansal,SIM Box Operation,IPC 420,2024-04-24,CONVICTED,Vaishali Ghaziabad,+917000443464,KA12AB1078,Prior record linked to Suresh Bansal in Vaishali Ghaziabad.
+CR-SYN-0053,FIR-2026-0053,Aditi Chauhan,Financial Fraud,IPC 420,2024-05-25,CHARGESHEETED,Bengaluru Central,+917000483059,MH13AB1085,Prior record linked to Aditi Chauhan in Bengaluru Central.
+CR-SYN-0054,FIR-2026-0054,Divya Chauhan,Identity Spoofing,IPC 420,2024-06-26,CONVICTED,Chandni Chowk Delhi,+917000522654,TN14AB1092,Prior record linked to Divya Chauhan in Chandni Chowk Delhi.
+CR-SYN-0055,FIR-2026-0055,Manoj Chauhan,Mule Account Laundering,IPC 420,2024-07-27,CHARGESHEETED,Charminar Hyderabad,+917000562249,TS15AB1099,Prior record linked to Manoj Chauhan in Charminar Hyderabad.
+CR-SYN-0056,FIR-2026-0056,Pranav Chauhan,SIM Box Operation,IPC 420,2024-08-28,CONVICTED,Gomti Nagar Lucknow,+917000601844,UP16AB1106,Prior record linked to Pranav Chauhan in Gomti Nagar Lucknow.
+CR-SYN-0057,FIR-2026-0057,Riya Chauhan,Financial Fraud,IPC 420,2024-09-01,CHARGESHEETED,Howrah Kolkata,+917000641439,WB17AB1113,Prior record linked to Riya Chauhan in Howrah Kolkata.
+CR-SYN-0058,FIR-2026-0058,Suresh Chauhan,Identity Spoofing,IPC 420,2024-10-02,CONVICTED,Indiranagar Bengaluru,+917000681034,GJ18AB1120,Prior record linked to Suresh Chauhan in Indiranagar Bengaluru.
+CR-SYN-0059,FIR-2026-0059,Aditi Das,Mule Account Laundering,IPC 420,2024-11-03,CHARGESHEETED,Kochi Marine Drive,+917000720629,RJ19AB1127,Prior record linked to Aditi Das in Kochi Marine Drive.
+CR-SYN-0060,FIR-2026-0060,Divya Das,SIM Box Operation,IPC 420,2024-12-04,CONVICTED,Mumbai Central,+917000760224,KL20AB1134,Prior record linked to Divya Das in Mumbai Central.

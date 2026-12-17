@@ -22,6 +22,9 @@ class EntityType(StrEnum):
     EMAIL = "EMAIL"
     DATE = "DATE"
     IPC_SECTION = "IPC_SECTION"
+    SOCIAL_HANDLE = "SOCIAL_HANDLE"
+    CRIMINAL_RECORD = "CRIMINAL_RECORD"
+    INTELLIGENCE_REPORT = "INTELLIGENCE_REPORT"
 
 
 class EntityInput(BaseModel):

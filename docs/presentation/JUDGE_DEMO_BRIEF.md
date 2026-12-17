@@ -72,18 +72,13 @@ Submit the case. A high-severity alert should state that `9876543210` already
 appears in Lucknow and Sitapur records. Open the alert and show each source
 occurrence, including its record type and offsets.
 
-### 2:45-3:45 - Move from one match to a network
+### 2:45-3:45 - Key Players, Multi-Source Graph & Community Clusters
 
-Open the linkage graph. Display the recurring vehicle, phone and UPI recipient.
-Use edge thickness for evidence strength and node size for centrality. Select a
-bridge entity and explain that high betweenness means it connects clusters; it
-does not mean the node is automatically the criminal leader.
+Open **Network Analysis** on `DEMO-FIR-001` (`Suresh Sharma`), which combines all 8 data sources (FIR, Police Report, CDR, Financial Transaction, Criminal History, Surveillance, Social Media `@suresh_courier_ops`, and Intelligence Report `INT-DEMO-001`) in one graph. Inspect the **Key Players** panel (combined degree/betweenness/PageRank score + plain-language explanation), toggle **Color by community** (greedy modularity clusters), and click a Key Player row to highlight and focus the node.
 
-### 3:45-4:40 - Show the missing pattern
+### 3:45-4:40 - Suspicious Patterns, Anomalies & Intelligence Brief
 
-Open Patterns. Show multi-signal convergence and one common-neighbour candidate
-link. Expand "Why suggested" to reveal the supporting path. Emphasise the
-`INVESTIGATIVE_LEAD_NOT_FACT` label and confirm/reject workflow.
+Return to **Dashboard** to inspect **Suspicious pattern & anomaly alerts** (CDR call bursts/unusual hours/IMEI switching, circular money flows, structuring, rapid pass-through, cross-case bridges, spatio-temporal co-location, plus secondary Isolation Forest score). Click **Jump to graph** to highlight anomalous nodes/edges, click **Acknowledge**, and open **Open Intelligence Brief** on Suresh Sharma to inspect linked cases, source offsets, and shortest paths. See `docs/anomaly-detection-evaluation.md` for measured synthetic precision/recall and `docs/PS_COVERAGE.md` for the complete 6-requirement checklist.
 
 ### 4:40-5:25 - Prove traceability
 

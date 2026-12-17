@@ -42,6 +42,60 @@ class TransactionPayload(BaseModel):
     description: str | None = None
 
 
+class CriminalHistoryPayload(BaseModel):
+    record_id: str
+    case_id: str
+    person_name: str
+    offence_type: str
+    ipc_section: str
+    arrest_date: str
+    status: str
+    district: str
+    phone: str | None = None
+    vehicle: str | None = None
+    notes: str | None = None
+
+
+class SurveillancePayload(BaseModel):
+    report_id: str
+    case_id: str
+    subject_name: str
+    location: str
+    timestamp: str
+    observation: str
+    phone: str | None = None
+    vehicle: str | None = None
+    officer_unit: str | None = None
+
+
+class SocialMediaPayload(BaseModel):
+    post_id: str
+    case_id: str
+    handle: str
+    platform: str
+    author_name: str
+    mentioned_handle: str
+    timestamp: str
+    content: str
+    phone: str | None = None
+    location: str | None = None
+    interaction_type: str = "MENTIONS"
+
+
+class IntelligencePayload(BaseModel):
+    intel_id: str
+    case_id: str
+    agency: str
+    subject_name: str
+    risk_indicator: str
+    timestamp: str
+    summary: str
+    phone: str | None = None
+    vehicle: str | None = None
+    location: str | None = None
+    organization: str | None = None
+
+
 async def request(client, method, path, **kwargs):
     try:
         response = await client.request(method, path, **kwargs)
@@ -105,3 +159,23 @@ async def process_transaction(payload: TransactionPayload, authorization: str):
     if payload.description is not None:
         row["description"] = payload.description
     return await structured(payload, authorization, "transactions", row)
+
+
+async def process_criminal_history(payload: CriminalHistoryPayload, authorization: str):
+    row = payload.model_dump(exclude={"case_id"}, exclude_none=True)
+    return await structured(payload, authorization, "criminal_history", row)
+
+
+async def process_surveillance(payload: SurveillancePayload, authorization: str):
+    row = payload.model_dump(exclude={"case_id"}, exclude_none=True)
+    return await structured(payload, authorization, "surveillance", row)
+
+
+async def process_social_media(payload: SocialMediaPayload, authorization: str):
+    row = payload.model_dump(exclude={"case_id"}, exclude_none=True)
+    return await structured(payload, authorization, "social_media", row)
+
+
+async def process_intelligence(payload: IntelligencePayload, authorization: str):
+    row = payload.model_dump(exclude={"case_id"}, exclude_none=True)
+    return await structured(payload, authorization, "intelligence", row)

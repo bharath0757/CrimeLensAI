@@ -7,8 +7,11 @@ import type { InterfaceIconName } from "../components/InterfaceIcon";
 const navItems: { to: string; label: string; icon: InterfaceIconName; caption: string }[] = [
   { to: "/dashboard", label: "Dashboard", icon: "dashboard", caption: "Investigation overview" },
   { to: "/cases/new", label: "Case Intake", icon: "file", caption: "Evidence intake" },
+  { to: "/evidence", label: "Structured Evidence", icon: "file", caption: "Multi-source CSV ingestion" },
   { to: "/case-linkage", label: "Case Linkage", icon: "link", caption: "Cross-case intelligence" },
   { to: "/network", label: "Network Analysis", icon: "network", caption: "Relationship workspace" },
+  { to: "/intelligence-brief", label: "Intelligence Brief", icon: "shield", caption: "Per-suspect explainability" },
+  { to: "/ps-coverage", label: "PS Coverage", icon: "audit", caption: "SIH26189 judge walkthrough" },
   { to: "/audit", label: "Audit Trail", icon: "audit", caption: "Evidence integrity" },
 ];
 

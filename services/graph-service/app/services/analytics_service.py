@@ -6,6 +6,8 @@ from app.models.schemas import (
     Community,
     CommunityMember,
     CommunityResponse,
+    InfluencerItem,
+    InfluencersResponse,
     PathStep,
     ShortestPathResponse,
 )
@@ -37,18 +39,22 @@ class AnalyticsService:
             ),
         )
 
-    def detect_communities(self) -> CommunityResponse:
+    def detect_communities(self, case_id: str | None = None) -> CommunityResponse:
         """Run community detection on the entity graph."""
-        result = self._store.communities()
-        # Store returns {"communities": [{"community_id", "members": [str], "case_ids", "entity_ids"}], "method"}
-        communities: list[Community] = []
+        result = self._store.communities(case_id=case_id)
+        communities = self._format_communities(result.get("communities", []))
+        return CommunityResponse(
+            communities=communities,
+            method=result.get("method", "greedy_modularity"),
+            total_communities=len(communities),
+        )
 
-        for c in result.get("communities", []):
+    def _format_communities(self, raw_communities: list[dict]) -> list[Community]:
+        communities: list[Community] = []
+        for c in raw_communities:
             members: list[CommunityMember] = []
-            # members from store are plain entity/case ID strings
             entity_ids = c.get("entity_ids", [])
             case_ids = c.get("case_ids", [])
-
             for eid in entity_ids:
                 entity = self._store.entities.get(eid)
                 if entity:
@@ -57,7 +63,6 @@ class AnalyticsService:
                         entity_type=entity["entity_type"],
                         value=entity["value"],
                     ))
-
             entity_types = {m.entity_type for m in members}
             summary = (
                 f"Community {c['community_id']} with {len(members)} entities "
@@ -66,7 +71,6 @@ class AnalyticsService:
                 if members else
                 f"Community {c['community_id']} with {len(c.get('members', []))} node(s)."
             )
-
             communities.append(Community(
                 community_id=c["community_id"],
                 members=members,
@@ -74,11 +78,34 @@ class AnalyticsService:
                 size=len(members) if members else len(c.get("members", [])),
                 summary=summary,
             ))
+        return communities
 
-        return CommunityResponse(
+    def get_influencers(self, case_id: str | None = None, limit: int = 10) -> InfluencersResponse:
+        """Return top-N influential entities ranked by combined centrality and bridging role."""
+        result = self._store.influencers(case_id=case_id, limit=limit)
+        items = [
+            InfluencerItem(
+                rank=item["rank"],
+                entity_id=item["entity_id"],
+                entity_type=item["entity_type"],
+                value=item["value"],
+                centrality=CentralityMetrics(**item["centrality"]),
+                combined_score=item["combined_score"],
+                community_id=item.get("community_id"),
+                community_label=item.get("community_label"),
+                linked_cases_count=item.get("linked_cases_count", 1),
+                bridge_clusters_count=item.get("bridge_clusters_count", 0),
+                explanation=item["explanation"],
+                disposition=item.get("disposition", "INVESTIGATIVE_LEAD_NOT_FACT"),
+            )
+            for item in result.get("influencers", [])
+        ]
+        communities = self._format_communities(result.get("communities", []))
+        return InfluencersResponse(
+            case_id=case_id,
+            influencers=items,
             communities=communities,
-            method=result.get("method", "greedy_modularity"),
-            total_communities=len(communities),
+            method=result.get("method", "greedy_modularity+weighted_centrality"),
         )
 
     def get_shortest_path(self, entity_a: str, entity_b: str) -> ShortestPathResponse:

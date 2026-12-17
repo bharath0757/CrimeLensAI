@@ -2,11 +2,12 @@ import os
 from unittest.mock import patch
 
 import pytest
-from app.main import app
 from app.models import ValidationRequest
 from app.parsers.structured import validate
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
+
+from app.main import app
 
 CDR = {"cdr_id": "CALL-1", "caller": "+91 90009 90189", "receiver": "9000990190", "timestamp": "2026-09-04T13:00:00+05:30", "duration": "45", "tower": "TOWER-01", "imei": "860000000000001"}
 TX = {"transaction_id": "TX-1", "sender": "510000000001", "receiver": "510000000002", "amount": "123.45", "upi": "demo.01@upi", "timestamp": "2026-09-04T12:00:00Z"}
@@ -94,3 +95,78 @@ def test_legacy_ingestion_missing_bearer_is_unauthorized():
     ):
         response = client.post("/api/v1/ingest/transactions", json={"transaction_id": "TX-1", "case_id": "case-1", "timestamp": TX["timestamp"], "sender_upi": "sender@upi", "receiver_upi": "receiver@upi", "amount": "1.00"})
     assert response.status_code == 401
+
+
+def test_criminal_history_adapter_validates_and_links_auxiliary_entities():
+    csv_text = (
+        "record_id,person_name,offence_type,ipc_section,arrest_date,status,district,phone,vehicle\n"
+        "CR-101,Suresh  Sharma,Cyber Fraud,IPC 420,2024-06-15,CHARGESHEETED,Lucknow,+91 90009 90189,UP 32 AB 2618\n"
+    )
+    parsed = result("criminal_history", csv_text=csv_text)
+    row = parsed.records[0]
+    assert row.record_id == "CR-101"
+    assert row.source == "Suresh Sharma"
+    assert row.source_type == "PERSON"
+    assert row.target_type == "CRIMINAL_RECORD"
+    assert row.relationship_type == "PRIOR_OFFENCE_IN"
+    aux = {item["entity_type"]: item["value"] for item in row.auxiliary_entities}
+    assert aux["PHONE_NUMBER"] == "9000990189"
+    assert aux["VEHICLE"] == "UP32AB2618"
+    assert aux["LOCATION"] == "Lucknow"
+    assert aux["IPC_SECTION"] == "IPC 420"
+
+
+def test_surveillance_social_media_and_intelligence_adapters():
+    surv = result("surveillance", records=[{
+        "report_id": "SURV-1",
+        "subject_name": "Suresh Sharma",
+        "location": "Charbagh Station",
+        "timestamp": "2026-09-04T12:00:00Z",
+        "observation": "Spotted entering vehicle",
+        "vehicle": "up-32-ab-2618",
+        "phone": "9000990189",
+    }]).records[0]
+    assert surv.relationship_type == "SEEN_AT"
+    assert surv.target_type == "LOCATION"
+    assert any(a["entity_type"] == "VEHICLE" and a["value"] == "UP32AB2618" for a in surv.auxiliary_entities)
+
+    soc = result("social_media", records=[{
+        "post_id": "SM-1",
+        "handle": "SureshHub",
+        "platform": "Telegram",
+        "author_name": "Suresh Sharma",
+        "mentioned_handle": "@MuleOps",
+        "timestamp": "2026-09-04T13:00:00Z",
+        "content": "Routing instructions",
+        "interaction_type": "FOLLOWS",
+    }]).records[0]
+    assert soc.source == "@sureshhub"
+    assert soc.target == "@muleops"
+    assert soc.source_type == "SOCIAL_HANDLE"
+    assert soc.relationship_type == "FOLLOWS"
+
+    intel = result("intelligence", records=[{
+        "intel_id": "INT-1",
+        "agency": "Cyber Crime Cell",
+        "subject_name": "Suresh Sharma",
+        "risk_indicator": "HIGH_SIM_CHURN",
+        "timestamp": "2026-09-04T14:00:00Z",
+        "summary": "Linked to cross-district syndicate",
+        "organization": "North Star Trading",
+    }]).records[0]
+    assert intel.relationship_type == "LINKED_BY_INTEL"
+    assert intel.target_type == "INTELLIGENCE_REPORT"
+    assert any(a["entity_type"] == "ORGANIZATION" and a["value"] == "Cyber Crime Cell" for a in intel.auxiliary_entities)
+
+
+def test_new_adapters_enforce_duplicate_and_conflict_checks():
+    rec = {
+        "report_id": "SURV-DUP",
+        "subject_name": "Suresh Sharma",
+        "location": "Lucknow",
+        "timestamp": "2026-09-04T12:00:00Z",
+        "observation": "Initial sighting",
+    }
+    assert result("surveillance", records=[rec, rec]).duplicate_rows == 1
+    with pytest.raises(HTTPException, match="conflicting contents"):
+        result("surveillance", records=[rec, rec | {"observation": "Changed sighting"}])

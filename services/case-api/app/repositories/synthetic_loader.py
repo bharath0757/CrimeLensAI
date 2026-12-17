@@ -291,6 +291,9 @@ class SyntheticDataLoader:
                     })
                 case_repo._cases[cid]["relationship_count"] = len(created_ent_ids) - 1
 
+        # Enrich DEMO-FIR-001 (Suresh Sharma) with all 8 multi-source evidence types
+        self._seed_demo_multisource(entity_repo, relationship_repo, case_repo, now)
+
         # Seed cross-case alert audit event
         ledger_service.local_store.append({
             "event_id": "ev-alert-demo-linkage-1",
@@ -520,5 +523,67 @@ class SyntheticDataLoader:
                 logger.warning("Failed to parse transactions: %s", exc)
 
         self.loaded = True
+
+    def _seed_demo_multisource(self, entity_repo, relationship_repo, case_repo, now):
+        cid = "DEMO-FIR-001"
+        suresh_id = "ent-DEMO-FIR-001-suresh_sharma"
+        phone_id = "ent-DEMO-FIR-001-phone-9000990189"
+        upi_id = "ent-DEMO-FIR-001-upi-demohub26189@upi"
+        if suresh_id not in entity_repo._entities:
+            return
+
+        extra_entities = [
+            ("ent-DEMO-FIR-001-loc-charbagh", "Charbagh Bus Stand, Lucknow", EntityType.LOCATION, "Surveillance & Police Report sighting location", {"source_type": "surveillance"}),
+            ("ent-DEMO-FIR-001-phone-peer", "9876502618", EntityType.PHONE_NUMBER, "Co-conspirator phone observed in CDR", {"source_type": "cdr"}),
+            ("ent-DEMO-FIR-001-upi-mule", "mule26189@ybl", EntityType.UPI_ID, "Downstream mule account observed in transactions", {"source_type": "transactions"}),
+            ("ent-DEMO-FIR-001-cr-001", "CR-DEMO-001: Courier Phishing & Impersonation (IPC 420)", EntityType.CRIMINAL_RECORD, "Prior criminal history record (CHARGESHEETED)", {"source_type": "criminal_history"}),
+            ("ent-DEMO-FIR-001-sm-suresh", "@suresh_courier_ops", EntityType.SOCIAL_HANDLE, "Telegram social handle attributed to Suresh Sharma", {"source_type": "social_media", "platform": "Telegram"}),
+            ("ent-DEMO-FIR-001-sm-kanpur", "@kanpur_dispatch_2618", EntityType.SOCIAL_HANDLE, "Mentioned Telegram dispatch channel", {"source_type": "social_media", "platform": "Telegram"}),
+            ("ent-DEMO-FIR-001-sm-hyd", "@mule_ops_hyd", EntityType.SOCIAL_HANDLE, "Followed mule operations channel", {"source_type": "social_media", "platform": "Telegram"}),
+            ("ent-DEMO-FIR-001-int-001", "INT-DEMO-001: State Cyber Intelligence Cell (CROSS_DISTRICT_HUB)", EntityType.INTELLIGENCE_REPORT, "Intelligence dossier linking Suresh Sharma across districts", {"source_type": "intelligence"}),
+            ("ent-DEMO-FIR-001-org-cyber", "State Cyber Intelligence Cell", EntityType.ORGANIZATION, "Reporting intelligence agency", {"source_type": "intelligence"}),
+            ("ent-DEMO-FIR-001-pol-rep", "Police Report LKO-PR-2026-019", EntityType.LOCATION, "Lucknow Police Station Field Report", {"source_type": "police_report"}),
+        ]
+        for eid, name, etype, desc, props in extra_entities:
+            entity_repo._entities[eid] = {
+                "id": eid,
+                "case_id": cid,
+                "name": name,
+                "entity_type": etype,
+                "description": desc,
+                "properties": {**props, "occurrences": [{"document_id": f"demo-{props['source_type']}", "source_field": f"{props['source_type']}:demo", "start_offset": 0, "end_offset": len(name)}]},
+                "confidence_score": 0.96,
+                "review_status": "CONFIRMED",
+                "created_at": now,
+                "updated_at": now,
+            }
+
+        extra_rels = [
+            ("rel-demo-cdr-1", phone_id, "ent-DEMO-FIR-001-phone-peer", RelationshipType.CALLED, "CDR burst call record CDR-DEMO-001", {"cdr_id": "CDR-DEMO-001", "timestamp": "2026-01-15T02:10:00Z", "duration": 95, "tower": "TWR-LKO-01", "imei": "860000000099901"}),
+            ("rel-demo-txn-1", upi_id, "ent-DEMO-FIR-001-upi-mule", RelationshipType.TRANSFERRED_TO, "Financial transfer TXN-DEMO-001 (INR 48,500.00)", {"transaction_id": "TXN-DEMO-001", "timestamp": "2026-01-15T14:20:00Z", "amount": "48500.00"}),
+            ("rel-demo-cr-1", suresh_id, "ent-DEMO-FIR-001-cr-001", RelationshipType.PRIOR_OFFENCE_IN, "Prior conviction/chargesheet CR-DEMO-001 (IPC 420)", {"record_id": "CR-DEMO-001", "source_kind": "criminal_history"}),
+            ("rel-demo-surv-1", suresh_id, "ent-DEMO-FIR-001-loc-charbagh", RelationshipType.SEEN_AT, "Surveillance unit STF-LKO-02 sighting SURV-DEMO-001", {"record_id": "SURV-DEMO-001", "timestamp": "2026-01-15T18:30:00Z", "source_kind": "surveillance"}),
+            ("rel-demo-sm-op", suresh_id, "ent-DEMO-FIR-001-sm-suresh", RelationshipType.OPERATES_HANDLE, "Social handle attribution SM-DEMO-001", {"record_id": "SM-DEMO-001", "source_kind": "social_media"}),
+            ("rel-demo-sm-men", "ent-DEMO-FIR-001-sm-suresh", "ent-DEMO-FIR-001-sm-kanpur", RelationshipType.MENTIONS, "Telegram post SM-DEMO-001 mentioning dispatch channel", {"record_id": "SM-DEMO-001", "source_kind": "social_media"}),
+            ("rel-demo-sm-fol", "ent-DEMO-FIR-001-sm-suresh", "ent-DEMO-FIR-001-sm-hyd", RelationshipType.FOLLOWS, "Telegram account following mule payout channel SM-DEMO-002", {"record_id": "SM-DEMO-002", "source_kind": "social_media"}),
+            ("rel-demo-int-1", suresh_id, "ent-DEMO-FIR-001-int-001", RelationshipType.LINKED_BY_INTEL, "Intelligence dossier INT-DEMO-001 flagging cross-district hub", {"record_id": "INT-DEMO-001", "source_kind": "intelligence"}),
+            ("rel-demo-int-org", "ent-DEMO-FIR-001-int-001", "ent-DEMO-FIR-001-org-cyber", RelationshipType.REPORTED_BY, "Intelligence report issued by State Cyber Intelligence Cell", {"record_id": "INT-DEMO-001", "source_kind": "intelligence"}),
+            ("rel-demo-pol-1", suresh_id, "ent-DEMO-FIR-001-pol-rep", RelationshipType.LOCATED_AT, "Police Report LKO-PR-2026-019 corroborating suspect movement", {"record_id": "LKO-PR-2026-019", "source_kind": "police_report"}),
+        ]
+        for rid, src, tgt, rtype, desc, props in extra_rels:
+            relationship_repo._relationships[rid] = {
+                "id": rid,
+                "case_id": cid,
+                "source_entity_id": src,
+                "target_entity_id": tgt,
+                "relationship_type": rtype,
+                "description": desc,
+                "properties": props,
+                "confidence_score": 0.96,
+                "created_at": now,
+                "updated_at": now,
+            }
+        case_repo._cases[cid]["entity_count"] = sum(1 for e in entity_repo._entities.values() if e["case_id"] == cid)
+        case_repo._cases[cid]["relationship_count"] = sum(1 for r in relationship_repo._relationships.values() if r["case_id"] == cid)
 
 synthetic_loader = SyntheticDataLoader()
