@@ -31,23 +31,25 @@ import type {
 import type { IngestionReceipt, StructuredEvidenceKind } from "./contracts";
 
 const PRODUCTION_API_ORIGIN = "https://crimelensai-lmsi.onrender.com";
-const configuredApiOrigin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const rawConfiguredOrigin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
 const configuredHost = (() => {
   try {
-    return new URL(configuredApiOrigin).hostname.toLowerCase();
+    return new URL(rawConfiguredOrigin).hostname.toLowerCase();
   } catch {
     return "";
   }
 })();
 const isLocalApiOrigin = configuredHost === "localhost" || configuredHost === "0.0.0.0" ||
   configuredHost === "[::1]" || configuredHost.startsWith("127.");
+const isObsoleteOrigin = configuredHost.includes("crimelensai-backend");
+const configuredApiOrigin = (isLocalApiOrigin || isObsoleteOrigin) ? "" : rawConfiguredOrigin;
 const runtimeHost = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
 const isLocalBrowserHost = runtimeHost === "localhost" || runtimeHost === "127.0.0.1" || runtimeHost === "[::1]";
-const API_BASE_URL = configuredApiOrigin === "/" || (isLocalBrowserHost && !configuredApiOrigin)
+const API_BASE_URL = rawConfiguredOrigin === "/" || (isLocalBrowserHost && !configuredApiOrigin)
   ? ""
-  : import.meta.env.PROD && (!configuredApiOrigin || isLocalApiOrigin)
+  : (import.meta.env.PROD && !configuredApiOrigin
     ? PRODUCTION_API_ORIGIN
-    : configuredApiOrigin;
+    : configuredApiOrigin);
 const TOKEN_KEY = "crimelens_auth_token";
 
 /**
