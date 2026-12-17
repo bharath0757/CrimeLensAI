@@ -11,7 +11,7 @@ export function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const showDemoAccounts = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === "true";
+  const showDemoAccounts = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false";
 
   // If user is already authenticated, redirect to dashboard.
   if (isAuthenticated) {
@@ -136,32 +136,50 @@ export function Login() {
         {showDemoAccounts && (
           <div className="mt-6 pt-5 border-t border-surface-200 dark:border-surface-800">
             <p className="text-xs font-semibold text-surface-500 uppercase tracking-wider mb-2.5">
-              Quick Fill Demo Accounts
+              Demo Credentials (Click to Fill)
             </p>
-            <div className="grid grid-cols-3 gap-2 text-xs">
+            <div className="space-y-2 text-xs">
               <button
                 type="button"
                 onClick={() => { setUsername("admin@crimelens.ai"); setPassword("AdminSecret123!"); setError(null); }}
-                className="px-2 py-2 text-center rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
               >
-                <span className="block font-semibold text-surface-900 dark:text-white">Admin</span>
-                <span className="text-[10px] text-surface-500">HQ Lead</span>
+                <div>
+                  <span className="block font-semibold text-surface-900 dark:text-white">Admin</span>
+                  <span className="text-[10px] text-surface-500">HQ Lead</span>
+                </div>
+                <div className="text-right font-mono text-[11px]">
+                  <span className="block text-surface-700 dark:text-surface-200">admin@crimelens.ai</span>
+                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">AdminSecret123!</span>
+                </div>
               </button>
               <button
                 type="button"
                 onClick={() => { setUsername("investigator@crimelens.ai"); setPassword("Investigator123!"); setError(null); }}
-                className="px-2 py-2 text-center rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
               >
-                <span className="block font-semibold text-surface-900 dark:text-white">Investigator</span>
-                <span className="text-[10px] text-surface-500">Field Unit</span>
+                <div>
+                  <span className="block font-semibold text-surface-900 dark:text-white">Investigator</span>
+                  <span className="text-[10px] text-surface-500">Field Unit</span>
+                </div>
+                <div className="text-right font-mono text-[11px]">
+                  <span className="block text-surface-700 dark:text-surface-200">investigator@crimelens.ai</span>
+                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">Investigator123!</span>
+                </div>
               </button>
               <button
                 type="button"
                 onClick={() => { setUsername("analyst@crimelens.ai"); setPassword("Analyst123!"); setError(null); }}
-                className="px-2 py-2 text-center rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
               >
-                <span className="block font-semibold text-surface-900 dark:text-white">Analyst</span>
-                <span className="text-[10px] text-surface-500">Intelligence</span>
+                <div>
+                  <span className="block font-semibold text-surface-900 dark:text-white">Analyst</span>
+                  <span className="text-[10px] text-surface-500">Intelligence</span>
+                </div>
+                <div className="text-right font-mono text-[11px]">
+                  <span className="block text-surface-700 dark:text-surface-200">analyst@crimelens.ai</span>
+                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">Analyst123!</span>
+                </div>
               </button>
             </div>
           </div>
