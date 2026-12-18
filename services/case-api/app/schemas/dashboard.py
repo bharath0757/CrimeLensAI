@@ -51,9 +51,18 @@ class DashboardOverview(BaseModel):
     summary: DashboardSummaryResponse
 
 
+class AnomalyScanRequest(BaseModel):
+    case_ids: list[str] = Field(min_length=1, max_length=12)
+
+
 class ConnectionAlert(BaseModel):
     id: str
-    case_ids: list[str] = Field(min_length=2)
+    case_ids: list[str] = Field(min_length=1)
+    detector: str | None = None
+    disposition: Literal["INVESTIGATIVE_LEAD_NOT_FACT"] = "INVESTIGATIVE_LEAD_NOT_FACT"
+    evidence_refs: list[str] = Field(default_factory=list)
+    entity_ids: list[str] = Field(default_factory=list)
+    edge_ids: list[str] = Field(default_factory=list)
     severity: Literal["LOW", "MEDIUM", "HIGH"]
     status: Literal["NEW", "ACKNOWLEDGED"]
     title: str

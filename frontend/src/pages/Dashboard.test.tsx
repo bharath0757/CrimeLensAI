@@ -32,6 +32,20 @@ test("renders all five real measures, live charts and source case links", async 
   expect(await screen.findByRole("link", { name: "Review case-a" })).toHaveAttribute("href", "/case-linkage?caseId=case-a");
 });
 
+test("scan submits the selected cases and links evidence to the scoped graph", async () => {
+  const run = vi.spyOn(api.dashboard, "scanAnomalies").mockResolvedValue({ findings: 1 });
+  vi.mocked(api.dashboard.alerts).mockResolvedValue({ total: 1, unread: 1, items: [
+    { ...alert, detector: "call_burst", evidence_refs: ["case-a/CDR-000123"], entity_ids: ["ent-a"] },
+  ] });
+  open();
+  fireEvent.change(screen.getByLabelText(/Synthetic case IDs/), { target: { value: "case-a, case-b" } });
+  fireEvent.click(screen.getByRole("button", { name: "Scan for anomalies" }));
+  expect(await screen.findByText(/1 investigative lead/)).toBeVisible();
+  expect(run).toHaveBeenCalledWith(["case-a", "case-b"]);
+  expect(await screen.findByRole("link", { name: "Show alert in graph · case-a" }))
+    .toHaveAttribute("href", "/network?caseId=case-a&alertId=alert-1");
+});
+
 test("graph outage cannot erase valid database metrics or masquerade as no alerts", async () => {
   vi.mocked(api.dashboard.alerts).mockRejectedValue(new Error("Graph unavailable"));
   open();

@@ -298,12 +298,14 @@ class IntegratedGraphService(GraphServiceInterface):
             relationship_types[key] = relationship_types.get(key, 0) + 1
             degree[relationship.source_entity_id] = degree.get(relationship.source_entity_id, 0) + 1
             degree[relationship.target_entity_id] = degree.get(relationship.target_entity_id, 0) + 1
+        from app.services.privacy import masked_entity
+
         top_connected = []
         for entity_id, count in sorted(degree.items(), key=lambda item: (-item[1], item[0]))[:5]:
             entity = await self._ent_repo.get_by_id(entity_id)
             if entity:
                 top_connected.append(
-                    {"id": entity.id, "name": entity.name, "type": entity.entity_type.value, "degree": count}
+                    {"id": entity.id, "name": masked_entity(entity).name, "type": entity.entity_type.value, "degree": count}
                 )
         node_count = len(entities)
         edge_count = len(relationships)

@@ -303,6 +303,8 @@ export const api = {
 
   // Dashboard
   dashboard: {
+    anomalyFocus: (id: string, signal: AbortSignal) => request<ConnectionAlert>(`/api/v1/dashboard/alerts/${encodeURIComponent(id)}/graph-focus`, { signal }),
+    scanAnomalies: (case_ids: string[]) => request<{findings: number}>("/api/v1/dashboard/anomaly-scans", { method: "POST", body: JSON.stringify({case_ids}) }),
     stats: (signal?: AbortSignal) => request<DashboardMetrics>("/api/v1/dashboard/stats", { signal }),
     overview: async (signal?: AbortSignal) => {
       try {

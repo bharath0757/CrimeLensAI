@@ -114,6 +114,37 @@ paths:
         "200":
           description: Ingestion queued
 
+  /api/v1/dashboard/anomaly-scans:
+    post:
+      summary: Scan 1–12 authorized synthetic cases for explainable anomaly leads
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [case_ids]
+              properties:
+                case_ids: {type: array, minItems: 1, maxItems: 12, items: {type: string}}
+      responses:
+        "200":
+          description: Findings in this scan, including previously recorded leads
+          content:
+            application/json:
+              schema:
+                type: object
+                properties: {findings: {type: integer}}
+        "403": {description: Write access required for all selected cases}
+        "422": {description: Invalid scope or case lacks synthetic tag}
+        "503": {description: PostgreSQL evidence store required}
+  /api/v1/dashboard/alerts/{alert_id}/graph-focus:
+    get:
+      summary: Open the audited graph focus for a visible investigative lead
+      parameters:
+        - {name: alert_id, in: path, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Alert with evidence_refs, entity_ids, edge_ids and investigative lead disposition}
+        "404": {description: No accessible anomaly alert with this ID}
   /api/v1/dashboard/stats:
     get:
       summary: Dashboard statistics

@@ -6,6 +6,7 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import type { ConnectionAlert } from "../lib/contracts";
 import { api } from "../lib/api";
 import ForceGraph2D from "react-force-graph-2d";
 import { useTheme } from "../contexts/ThemeContext";
@@ -111,6 +112,20 @@ export function NetworkAnalysis() {
   const requestedCaseId = searchParams.get("caseId") || "";
   const requestedHighlightId = searchParams.get("highlight") || "";
 
+  const alertId = searchParams.get("alertId");
+  const [focus, setFocus] = useState<ConnectionAlert | null>(null);
+  const [focusError, setFocusError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    setFocus(null);
+    setFocusError(false);
+    if (alertId) api.dashboard.anomalyFocus(alertId, controller.signal)
+      .then(alert => { if (!controller.signal.aborted && alert.case_ids.includes(requestedCaseId)) setFocus(alert); })
+      .catch(() => { if (!controller.signal.aborted) setFocusError(true); });
+    return () => controller.abort();
+  }, [alertId, requestedCaseId]);
+  const focusedNodes = useMemo(() => new Set(focus?.entity_ids), [focus]);
+  const focusedEdges = useMemo(() => new Set(focus?.edge_ids), [focus]);
   const [cases, setCases] = useState<CaseRecord[]>([]);
   const [selectedCaseId, setSelectedCaseId] = useState<string>(requestedCaseId);
   const [graphStatus, setGraphStatus] = useState<"loading" | "success" | "error" | "empty">("loading");
@@ -137,7 +152,12 @@ export function NetworkAnalysis() {
       try {
         const casesRes = await api.cases.metadata(0, 100);
         if (!active) return;
-        const items = casesRes?.items || [];
+        const items = [...(casesRes?.items || [])];
+        if (requestedCaseId && !items.some(c => c.id === requestedCaseId)) {
+          const requested = await api.cases.get(encodeURIComponent(requestedCaseId));
+          if (!active) return;
+          items.push(requested);
+        }
         setCases(items);
 
         if (items.length > 0) {
@@ -500,7 +520,7 @@ export function NetworkAnalysis() {
   const drawNode = useCallback((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
     const label = node.name || node.id || "Entity";
     const radius = Math.max((node.val || 4) * 1.8, 6);
-    const isSelected = selectedNode?.id === node.id;
+    const isSelected = selectedNode?.id === node.id || focusedNodes.has(node.id);
     const isAnomalous = anomalousNodeIds.has(node.id);
     const isDark = theme === "dark";
     const fillColor = resolveNodeColor(node);
@@ -525,7 +545,7 @@ export function NetworkAnalysis() {
 
       ctx.beginPath();
       ctx.arc(node.x, node.y, radius + (4 / globalScale), 0, 2 * Math.PI, false);
-      ctx.strokeStyle = fillColor;
+      ctx.strokeStyle = focusedNodes.has(node.id) ? "#f59e0b" : fillColor;
       ctx.lineWidth = 2 / globalScale;
       ctx.stroke();
     } else if (!isAnomalous) {
@@ -556,7 +576,7 @@ export function NetworkAnalysis() {
 
     ctx.fillStyle = isDark ? "#f8fafc" : "#0f172a";
     ctx.fillText(label, node.x, pillY + paddingY);
-  }, [selectedNode, theme, resolveNodeColor, anomalousNodeIds]);
+  }, [selectedNode, theme, resolveNodeColor, anomalousNodeIds, focusedNodes]);
 
   const paintPointerArea = useCallback((node: any, color: string, ctx: CanvasRenderingContext2D) => {
     const radius = Math.max((node.val || 4) * 1.8, 6) + 4;
@@ -597,6 +617,8 @@ export function NetworkAnalysis() {
             <h1 className="text-2xl font-bold text-surface-900 dark:text-white">
               Network Analysis
             </h1>
+            {focusError && <p role="alert">Alert evidence could not be loaded.</p>}
+            {focus && <p role="status" className="text-sm text-amber-600">{focus.title} · INVESTIGATIVE_LEAD_NOT_FACT · Linked nodes: {graphData.nodes.filter(node => focusedNodes.has(node.id)).length} · Evidence edges: {graphData.links.filter(link => link.id && focusedEdges.has(link.id)).length}. Human verification required.</p>}
           </div>
           <p className="text-xs text-surface-600 dark:text-surface-300 mt-0.5">
             {selectedCase
@@ -794,11 +816,11 @@ export function NetworkAnalysis() {
                 linkDirectionalArrowRelPos={0.8}
                 linkDirectionalArrowColor={() => theme === "dark" ? "#94a3b8" : "#64748b"}
                 linkColor={(link: any) =>
-                  link.id && anomalousEdgeIds.has(link.id)
+                  focusedEdges.has(link.id) || anomalousEdgeIds.has(link.id)
                     ? "#f59e0b"
                     : theme === "dark" ? "#334155" : "#cbd5e1"
                 }
-                linkWidth={(link: any) => (link.id && anomalousEdgeIds.has(link.id) ? 3 : 1.5)}
+                linkWidth={(link: any) => focusedEdges.has(link.id) ? 4 : anomalousEdgeIds.has(link.id) ? 3 : 1.5}
                 backgroundColor={theme === "dark" ? "#020617" : "#f8fafc"}
                 cooldownTicks={100}
               />

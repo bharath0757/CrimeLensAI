@@ -167,7 +167,6 @@ def test_anomalies_api_and_persistent_acknowledgement():
     os.environ["GRAPH_BACKEND"] = "memory"
     os.environ["SERVICE_AUTH_TOKEN"] = "graph-api-test-service-token-26189"
     from app.api.routes import store as route_store
-
     from app.core.config import get_settings
     from app.main import app
 

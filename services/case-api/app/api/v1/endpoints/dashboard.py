@@ -1,11 +1,16 @@
 """Authenticated dashboard views of the same case-scoped aggregate snapshot."""
 
+import asyncio
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
-from app.api.deps import get_current_user
+from app.api.deps import get_case_repository, get_current_user
+from app.core.access import require_case_access
+from app.core.config import settings
+from app.repositories.case_repo import CaseRepositoryInterface
 from app.schemas.dashboard import (
+    AnomalyScanRequest,
     ConnectionAlert,
     ConnectionAlertPage,
     DashboardMetrics,
@@ -17,6 +22,7 @@ from app.schemas.graph import AnomalyAlert, DashboardAnomaliesResponse
 from app.schemas.user import UserResponse
 from app.services.alerts import AlertService, get_alert_service
 from app.services.anomalies import AnomalyService, get_anomaly_service
+from app.services.anomaly_scan import scan
 from app.services.dashboard import DashboardService, get_dashboard_service
 
 router = APIRouter()
@@ -53,9 +59,26 @@ async def statistics(data: Snapshot):
     return data.statistics
 
 
+@router.post("/anomaly-scans")
+async def scan_anomalies(payload: AnomalyScanRequest, user: User,
+                         cases: Annotated[CaseRepositoryInterface, Depends(get_case_repository)]):
+    for case_id in sorted(set(payload.case_ids)):
+        case = await require_case_access(case_id, user, cases, write=True)
+        if "synthetic" not in case.tags:
+            raise HTTPException(422, "Select cases tagged synthetic.")
+    if settings.DATA_BACKEND != "postgres":
+        raise HTTPException(503, "Anomaly scans require the seeded PostgreSQL evidence store.")
+    return await asyncio.to_thread(scan, payload.case_ids, user.id)
+
+
 @router.get("/alerts", response_model=ConnectionAlertPage)
 async def alerts(user: User, service: Alerts, offset: int = Query(0, ge=0), limit: int = Query(20, ge=1, le=100)):
     return await service.list(user, offset, limit)
+
+
+@router.get("/alerts/{alert_id}/graph-focus", response_model=ConnectionAlert)
+async def anomaly_focus(alert_id: str, user: User, service: Alerts):
+    return await service.graph_focus(alert_id, user)
 
 
 @router.post("/alerts/{alert_id}/acknowledge", response_model=ConnectionAlert)

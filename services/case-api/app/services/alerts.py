@@ -15,6 +15,7 @@ from app.repositories.postgres import get_engine
 from app.repositories.registry import case_repository
 from app.schemas.dashboard import ConnectionAlert, ConnectionAlertPage
 from app.schemas.user import UserResponse, UserRole
+from app.services import anomaly_scan
 
 
 async def audit_alert_action(alert: ConnectionAlert, user: UserResponse, action: str):
@@ -71,6 +72,9 @@ class AlertService:
             if settings.DATA_BACKEND != "memory" or self.transport is not None:
                 raise
             alerts = await self._memory_alerts(case_ids)
+        if settings.DATA_BACKEND == "postgres":
+            rows = await asyncio.to_thread(anomaly_scan.visible, case_ids)
+            alerts.extend(ConnectionAlert.model_validate(row) for row in rows)
         # Never leak another case's ID, identifier or narrative through an explanation.
         return sorted((alert for alert in alerts if set(alert.case_ids).issubset(case_ids)),
                       key=lambda alert: (alert.status != "NEW", -alert.created_at.timestamp(), alert.id))
@@ -109,7 +113,18 @@ class AlertService:
 
     async def list(self, user: UserResponse, offset=0, limit=20):
         alerts = await self._visible(user)
-        return ConnectionAlertPage(total=len(alerts), unread=sum(alert.status == "NEW" for alert in alerts), items=alerts[offset:offset + limit])
+        page = alerts[offset:offset + limit]
+        for alert in page:
+            if alert.detector:
+                await self.audit(alert, user, "ANOMALY_EVIDENCE_VIEWED")
+        return ConnectionAlertPage(total=len(alerts), unread=sum(alert.status == "NEW" for alert in alerts), items=page)
+
+    async def graph_focus(self, alert_id, user):
+        alert = next((item for item in await self._visible(user) if item.id == alert_id and item.detector), None)
+        if not alert:
+            raise HTTPException(404, "Anomaly alert not found")
+        await self.audit(alert, user, "ANOMALY_GRAPH_VIEWED")
+        return alert
 
     async def acknowledge(self, alert_id: str, user: UserResponse):
         if user.role == UserRole.ANALYST:
@@ -117,6 +132,8 @@ class AlertService:
         alert = next((item for item in await self._visible(user) if item.id == alert_id), None)
         if not alert:
             raise HTTPException(404, "Connection alert not found")
+        if alert.detector and settings.DATA_BACKEND == "postgres":
+            return await asyncio.to_thread(anomaly_scan.acknowledge, alert, user.id)
         if settings.DATA_BACKEND == "memory" and self.transport is None:
             await self.audit(alert, user, "ALERT_ACK_REQUESTED")
             self._acknowledged_alerts.add(alert_id)

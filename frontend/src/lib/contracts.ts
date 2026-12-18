@@ -187,6 +187,11 @@ export interface DashboardOverview {
 }
 
 export interface ConnectionAlert {
+  detector?: string;
+  disposition?: string;
+  evidence_refs?: string[];
+  entity_ids?: string[];
+  edge_ids?: string[];
   id: string;
   case_ids: string[];
   severity: "LOW" | "MEDIUM" | "HIGH";

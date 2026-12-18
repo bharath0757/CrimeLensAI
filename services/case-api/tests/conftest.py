@@ -44,6 +44,7 @@ def database(monkeypatch):
             cursor.execute(Path("/database/migrations/002_structured_ingestion.sql").read_text())
             cursor.execute(Path("/database/migrations/003_runtime_roles.sql").read_text())
             cursor.execute(Path("/database/migrations/004_multisource_ingestion.sql").read_text())
+            cursor.execute(Path("/database/migrations/005_anomaly_alerts.sql").read_text())
     finally:
         raw.driver_connection.autocommit = False
         raw.close()

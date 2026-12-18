@@ -13,6 +13,7 @@ EXPECTED_MIGRATIONS = {
     "002_structured_ingestion",
     "003_runtime_roles",
     "004_multisource_ingestion",
+    "005_anomaly_alerts",
 }
 
 
@@ -89,6 +90,7 @@ def configure_accounts(connection, admin_email: str, admin_password: str) -> Non
         cursor.execute("REVOKE CREATE ON SCHEMA public FROM PUBLIC")
         cursor.execute("GRANT USAGE ON SCHEMA public TO crimelens_api,crimelens_ledger")
         cursor.execute("GRANT SELECT,INSERT,UPDATE,DELETE ON users,cases,documents,entities,relationships,cdr_records,transactions,multisource_records TO crimelens_api")
+        cursor.execute("GRANT SELECT,INSERT,UPDATE ON anomaly_alerts TO crimelens_api")
         cursor.execute("GRANT SELECT,INSERT,UPDATE ON audit_outbox,ingestion_batches TO crimelens_api")
         cursor.execute("GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA public TO crimelens_api")
         cursor.execute("GRANT SELECT,INSERT ON ledger_entries TO crimelens_ledger")

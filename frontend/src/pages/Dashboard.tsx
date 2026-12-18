@@ -31,6 +31,23 @@ function ConnectionNotifications() {
   const alerts = useLiveResource(load);
   const [acknowledging, setAcknowledging] = useState<string | null>(null);
   const busy = useRef(false);
+  const [caseList, setCaseList] = useState("FIR-2026-0004, FIR-2026-0044, FIR-2026-0084, FIR-2026-0124, FIR-2026-0164");
+  const [scanning, setScanning] = useState(false);
+  const [scanResult, setScanResult] = useState("");
+  async function scan() {
+    setScanning(true);
+    try {
+      const ids = [...new Set(caseList.split(",").map(id => id.trim()).filter(Boolean))];
+      const result = await api.dashboard.scanAnomalies(ids);
+      setScanResult(`${result.findings} investigative ${result.findings === 1 ? "lead" : "leads"} in this scan. Human verification required.`);
+      setOffset(0);
+      await alerts.refresh();
+    } catch (error) {
+      setScanResult(errorMessage(error));
+    } finally {
+      setScanning(false);
+    }
+  }
   const [actionError, setActionError] = useState("");
   const acknowledge = async (id: string) => {
     if (busy.current) return;
@@ -52,6 +69,12 @@ function ConnectionNotifications() {
       <h2 className="text-lg font-semibold">Connection notifications</h2>
       <button className={button} disabled={alerts.loading} onClick={() => void alerts.refresh()}>Refresh alerts</button>
     </div>
+    {user?.role !== "ANALYST" && <div className="my-4 grid gap-2">
+      <label htmlFor="anomaly-cases" className="text-sm">Synthetic case IDs (1–12, comma separated)</label>
+      <input id="anomaly-cases" className="rounded border border-surface-500 bg-transparent p-2" value={caseList} onChange={event => setCaseList(event.target.value)} />
+      <button className={button} disabled={scanning || !caseList.trim()} onClick={() => void scan()}>{scanning ? "Scanning…" : "Scan for anomalies"}</button>
+      {scanResult && <p role="status">{scanResult}</p>}
+    </div>}
     <p className="mt-2 text-sm text-surface-600 dark:text-surface-300">Investigative leads, not findings of guilt. Acknowledging records receipt, not confirmation of a link.</p>
     <p className="my-3 text-sm font-medium" role="status">{alerts.data?.available === false ? "Connection notifications require the current graph API deployment." : alerts.data ? `${alerts.data.unread} unacknowledged connections` : alerts.loading ? "Checking for connections…" : "Connection queue unavailable"}</p>
     {alerts.error && <p role="alert" className="my-3 text-sm text-red-700 dark:text-red-300">Alerts could not refresh: {alerts.error}{alerts.data ? " Showing the last successful response." : ""}</p>}
@@ -61,6 +84,14 @@ function ConnectionNotifications() {
       {alerts.data?.items.map(alert => <li key={alert.id} className="space-y-2 py-4">
         <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold">{alert.title}</h3><span className="rounded bg-amber-100 px-2 py-1 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">{alert.severity}</span><span className="text-xs">{alert.status === "NEW" ? "New" : "Acknowledged"}</span></div>
         <p className="break-words text-sm">{alert.explanation}</p>
+        {alert.detector && <>
+          <p className="text-xs text-primary-600 dark:text-primary-300">INVESTIGATIVE_LEAD_NOT_FACT · Human verification required</p>
+          <details><summary>Evidence and linked entities</summary>
+            <p className="break-all text-xs">Source records: {alert.evidence_refs?.join(", ")}</p>
+            <p className="break-all text-xs">Graph entities: {alert.entity_ids?.join(", ") || "No graph mapping"}</p>
+          </details>
+          {alert.case_ids.map(id => <Link key={id} className="mr-3 text-sm text-primary-500 underline" to={`/network?caseId=${encodeURIComponent(id)}&alertId=${encodeURIComponent(alert.id)}`}>Show alert in graph · {id}</Link>)}
+        </>}
         <p className="text-xs text-surface-500 dark:text-surface-400">{new Date(alert.created_at).toLocaleString()}</p>
         <div className="flex flex-wrap items-center gap-3">
           {alert.case_ids.map(caseId => <Link key={caseId} to={`/case-linkage?caseId=${encodeURIComponent(caseId)}`} className="break-all text-sm text-primary-600 underline dark:text-primary-300">Review {caseId}</Link>)}
