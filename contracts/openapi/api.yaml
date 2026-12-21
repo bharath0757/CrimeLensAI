@@ -87,6 +87,39 @@ paths:
         "200":
           description: Case archived
 
+  /api/v1/documents/{document_id}/integrity:
+    get:
+      summary: Verify the original uploaded evidence file
+      operationId: verifyDocumentIntegrity
+      parameters:
+        - name: document_id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Integrity status for an accessible evidence document
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [document_id, status, sha256]
+                properties:
+                  document_id:
+                    type: string
+                  status:
+                    type: string
+                    enum: [verified, mismatch, unreadable, unavailable]
+                  sha256:
+                    type: [string, "null"]
+        "401":
+          description: Authentication required
+        "403":
+          description: Case access denied
+        "404":
+          description: Document not found
+
   /api/v1/cases/{case_id}/insights:
     get:
       summary: Get case-scoped network insights

@@ -4,7 +4,7 @@ ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
+    && apt-get install -y --no-install-recommends postgresql-client tesseract-ocr tesseract-ocr-eng tesseract-ocr-hin tesseract-ocr-tel fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
 COPY services/case-api/requirements.txt ./requirements.txt

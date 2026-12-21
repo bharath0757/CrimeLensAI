@@ -9,7 +9,7 @@ import type { IntakeCheckpoint } from "../lib/intake";
 const panel = "rounded-xl border border-surface-200 bg-white p-6 dark:border-surface-800 dark:bg-surface-900";
 const input = "mt-2 w-full rounded-lg border border-surface-300 bg-white p-3 text-surface-900 focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:opacity-60 dark:border-surface-700 dark:bg-surface-800 dark:text-white";
 const button = "rounded-lg bg-primary-600 px-5 py-3 font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-50";
-const accepted = ".txt,.pdf,.docx,.csv,.json,.log";
+const accepted = ".txt,.pdf,.docx,.png,.jpg,.jpeg,.csv,.json,.log";
 const emptyMetadata = { title: "", firNumber: "", district: "", filedDate: "", category: "" };
 
 export function CaseIntake() {
@@ -160,7 +160,7 @@ export function CaseIntake() {
           </section>
           <section className={`${panel} space-y-3`}>
             <label htmlFor="fir-files" className="font-semibold">FIR documents and supporting evidence</label>
-            <p id="file-help" className="text-sm text-surface-600 dark:text-surface-300">TXT, text-based PDF, DOCX, CSV, JSON or LOG. Up to 10 files, 50 MB each. Scanned documents require OCR before upload. CSV previews extract text only; they do not create call or transfer relationships.</p>
+            <p id="file-help" className="text-sm text-surface-600 dark:text-surface-300">Upload digital or scanned PDFs, PNG, JPEG, TXT, DOCX, CSV, JSON or LOG. OCR reads printed English, Telugu and Hindi. Upload up to 10 files, 50 MB each, with at most 30 scanned pages per PDF. CSV previews extract text only.</p>
             <input ref={fileInput} id="fir-files" aria-describedby="file-help" type="file" multiple accept={accepted}
               disabled={locked} className="w-full min-w-0 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary-600 file:p-3 file:text-white"
               onChange={e => {
@@ -197,7 +197,10 @@ export function CaseIntake() {
                     <span className="min-w-0 break-all font-medium">{entity.value}</span>
                     <span className="shrink-0 text-sm">{Math.round(entity.confidence * 100)}%</span>
                   </div>
-                  <p className="mt-1 text-xs text-surface-600 dark:text-surface-300">{entity.entity_type} · Characters {entity.start_offset}–{entity.end_offset}</p>
+                  <p className="mt-1 text-xs text-surface-600 dark:text-surface-300">
+                    {entity.entity_type} · {entity.page_number == null ? `Characters ${entity.start_offset}–${entity.end_offset}` : `Page ${entity.page_number} · Characters ${entity.page_start_offset}–${entity.page_end_offset}`}
+                    {entity.text_source === "ocr" && (entity.ocr_confidence == null ? " · OCR · Check original" : ` · Page OCR score ${Math.round(entity.ocr_confidence * 100)}% · Check original`)}
+                  </p>
                   <p className="mt-2 break-words font-mono text-xs text-surface-600 dark:text-surface-300">{previewCharacters.slice(Math.max(0, entity.start_offset - 40), entity.end_offset + 40).join("")}</p>
                 </li>)}
               </ul>

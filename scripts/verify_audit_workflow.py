@@ -36,7 +36,7 @@ def verify(base_url: str) -> dict:
             for _ in range(40):
                 chain = client.get("/api/v1/ledger/chain", params={"case_id": case_id})
                 chain.raise_for_status()
-                records = chain.json()["items"]
+                records = [item for item in chain.json()["items"] if item["action"] == "CASE_INSERT"]
                 if records:
                     break
                 time.sleep(.2)

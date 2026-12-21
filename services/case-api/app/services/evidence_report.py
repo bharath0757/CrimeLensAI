@@ -7,6 +7,7 @@ from hashlib import sha256
 from io import BytesIO
 from math import ceil
 from pathlib import Path
+from re import compile as compile_pattern
 from xml.sax.saxutils import escape
 
 import reportlab
@@ -31,6 +32,28 @@ from reportlab.platypus import (
 _FONT_DIRECTORY = Path(reportlab.__file__).resolve().parent / "fonts"
 pdfmetrics.registerFont(TTFont("CrimeLensSans", _FONT_DIRECTORY / "Vera.ttf"))
 pdfmetrics.registerFont(TTFont("CrimeLensSans-Bold", _FONT_DIRECTORY / "VeraBd.ttf"))
+_INDIC_FONTS = {
+    "CrimeLensHindi": "NotoSansDevanagari-Regular.ttf",
+    "CrimeLensTelugu": "NotoSansTelugu-Regular.ttf",
+}
+_INDIC_RUNS = compile_pattern(r"([\u0900-\u097f\u200c\u200d]+|[\u0c00-\u0c7f\u200c\u200d]+)")
+_NOTO_DIRECTORY = Path("/usr/share/fonts/truetype/noto")
+for _font_name, _font_file in _INDIC_FONTS.items():
+    if (_NOTO_DIRECTORY / _font_file).is_file():
+        pdfmetrics.registerFont(TTFont(_font_name, _NOTO_DIRECTORY / _font_file))
+
+
+def _report_markup(text: str) -> str:
+    parts = []
+    registered = pdfmetrics.getRegisteredFontNames()
+    for index, run in enumerate(_INDIC_RUNS.split(text)):
+        rendered = escape(run)
+        if index % 2:
+            name = "CrimeLensTelugu" if any("\u0c00" <= char <= "\u0c7f" for char in run) else "CrimeLensHindi"
+            if name in registered:
+                rendered = f'<font name="{name}">{rendered}</font>'
+        parts.append(rendered)
+    return "".join(parts)
 
 
 def render_evidence_report(
@@ -52,6 +75,7 @@ def render_evidence_report(
     styles = getSampleStyleSheet()
     for style in styles.byName.values():
         style.fontName = "CrimeLensSans"
+        style.shaping = 1
     styles.add(ParagraphStyle(name="ReportTitle", parent=styles["Title"], fontName="CrimeLensSans-Bold", alignment=TA_CENTER, textColor=colors.HexColor("#153B5B")))
     styles.add(ParagraphStyle(name="Fine", parent=styles["BodyText"], fontName="CrimeLensSans", fontSize=7.5, leading=9.5, textColor=colors.HexColor("#3D4A55")))
     styles.add(ParagraphStyle(name="Section", parent=styles["Heading2"], fontName="CrimeLensSans-Bold", textColor=colors.HexColor("#153B5B"), spaceBefore=8, spaceAfter=6))
@@ -74,7 +98,7 @@ def render_evidence_report(
             styles["BodyText"],
         ),
         Paragraph("Case summary", styles["Section"]),
-        Paragraph(escape(case_summary), styles["BodyText"]),
+        Paragraph(_report_markup(case_summary), styles["BodyText"]),
         Paragraph("Evidence documents", styles["Section"]),
         _table(
             [["Document", "Type", "Bytes", "Processing", "Uploaded by"]]
@@ -92,7 +116,8 @@ def render_evidence_report(
     for entity in entities:
         occurrences = entity.properties.get("occurrences", []) if isinstance(entity.properties, dict) else []
         provenance = "; ".join(
-            f"document={item.get('document_id', 'unknown')} offsets={item.get('start_offset', '?')}-{item.get('end_offset', '?')}"
+            f"document={item.get('document_id', 'unknown')} page={item.get('page_number') or '-'} "
+            f"source={item.get('text_source') or 'text'} offsets={item.get('start_offset', '?')}-{item.get('end_offset', '?')}"
             for item in occurrences[:8]
         ) or "No source offset recorded"
         story.append(KeepTogether([
@@ -182,7 +207,7 @@ def render_evidence_report(
 
 def _table(rows, widths, styles, header: bool = False) -> Table:
     body_style = styles["Fine"]
-    formatted = [[Paragraph(escape(str(cell)), body_style) for cell in row] for row in rows]
+    formatted = [[Paragraph(_report_markup(str(cell)), body_style) for cell in row] for row in rows]
     table = Table(formatted, colWidths=widths, repeatRows=1 if header else 0, hAlign="LEFT")
     commands = [
         ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#9AA6B2")),

@@ -4,6 +4,8 @@
 .agents
 .env
 .env.*
+tmp/
+.playwright-mcp/
 **/__pycache__
 **/.pytest_cache
 **/.mypy_cache

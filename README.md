@@ -3,6 +3,8 @@
 > **Smart India Hackathon 2026** · PS SIH26189 · Ministry of Home Affairs / NCRB Women Safety Division
 > Theme: Blockchain & Cybersecurity · Category: Software
 
+[Watch the CrimeLensAI project demo on YouTube](https://youtu.be/E5US4Q6UJoI?si=FBGBtS8QLW5kGzFW)
+
 ## Why This Exists
 Every day, FIRs are filed across thousands of police stations in India - each recorded in isolation. CrimeLensAI breaks this fragmentation by ingesting case data, extracting entities (people, phone numbers, vehicles, UPI IDs, locations) using NLP, linking them across cases in a graph database, and surfacing hidden connections. Every relationship is backed by a tamper-evident, hash-chained audit record traceable to its exact source.
 
@@ -116,6 +118,9 @@ fully synthetic and include four deliberately connected cases plus one
 unrelated control case.
 
 ### Production deployment
+
+- For the Stage 1 AWS handoff, see [AWS deployment](deployment/aws/README.md)
+  and the [FIR evaluation protocol](docs/development/fir-evaluation.md).
 
 - Import `render.yaml` as a Render Blueprint for PostgreSQL and all backend
   services. Provide the prompted administrator, Vercel-origin, and Neo4j secrets.

@@ -29,12 +29,15 @@ class AuditDelivery:
             protections = connection.execute(text(
                 "SELECT version FROM schema_migrations WHERE version='003_runtime_roles'"
             )).scalar_one_or_none()
+            document_integrity = connection.execute(text(
+                "SELECT version FROM schema_migrations WHERE version='004_document_integrity'"
+            )).scalar_one_or_none()
             triggers = connection.execute(text(
                 "SELECT count(*) FROM pg_trigger WHERE tgname='capture_domain_audit' AND tgenabled='O' "
                 "AND tgrelid IN (to_regclass('users'),to_regclass('cases'),to_regclass('documents'),"
                 "to_regclass('entities'),to_regclass('relationships'),to_regclass('cdr_records'),to_regclass('transactions'))"
             )).scalar_one()
-            if version is None or protections is None or triggers != 7:
+            if version is None or protections is None or document_integrity is None or triggers != 7:
                 raise RuntimeError("Database audit migration is missing or audit capture is disabled")
 
     def _claim_batch(self, limit: int = 500):

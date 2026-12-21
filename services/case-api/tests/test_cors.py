@@ -24,29 +24,15 @@ def test_frontend_authorization_preflight(client):
     assert response.headers["access-control-allow-origin"] == settings.ALLOWED_ORIGINS[0]
 
 
-def test_vercel_production_origin_preflight_and_request(client):
-    origin = "https://crime-lens-ai-two.vercel.app"
-    response = client.options("/api/v1/auth/login", headers={
-        "Origin": origin,
-        "Access-Control-Request-Method": "POST",
-        "Access-Control-Request-Headers": "authorization,content-type",
-    })
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == origin
-
-    res = client.get("/health", headers={"Origin": origin})
-    assert res.headers["access-control-allow-origin"] == origin
-
-
-def test_vercel_preview_origin_matched_by_regex(client):
+def test_unconfigured_vercel_origin_is_rejected(client):
     origin = "https://crime-lens-ai-preview-branch.vercel.app"
     response = client.options("/api/v1/auth/login", headers={
         "Origin": origin,
         "Access-Control-Request-Method": "POST",
         "Access-Control-Request-Headers": "authorization,content-type",
     })
-    assert response.status_code == 200
-    assert response.headers["access-control-allow-origin"] == origin
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
 
 
 def test_settings_allowed_origins_parsing():

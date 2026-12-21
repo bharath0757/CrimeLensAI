@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from starlette.concurrency import run_in_threadpool
@@ -26,11 +27,13 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1", tags=["Extraction"], dependencies=[Depends(require_service_token)])
 
 
-def _model_metadata() -> dict:
+def _model_metadata(text: str) -> dict:
     model = loaded_model_name()
     warnings = ["Confidence scores are heuristic, not calibrated identity probabilities. Review all extracted mentions."]
     if model == "blank_en_fallback":
         warnings.append("Statistical NER model unavailable: contextual name, location and organization coverage is limited.")
+    if re.search(r"[\u0900-\u097f\u0c00-\u0c7f]", text):
+        warnings.append("Hindi and Telugu coverage focuses on labeled FIR fields and structured identifiers. Review other names and places manually.")
     return {"model": model, "warnings": warnings}
 
 
@@ -61,7 +64,7 @@ def extract_entities(payload: ExtractionRequest) -> ExtractionResponse:
             detail="Entity extraction failed.",
         ) from exc
 
-    return ExtractionResponse(status="ok", entities=entities, **_model_metadata())
+    return ExtractionResponse(status="ok", entities=entities, **_model_metadata(payload.text))
 
 
 @router.post(

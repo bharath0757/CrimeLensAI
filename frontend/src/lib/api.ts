@@ -34,9 +34,9 @@ const isLocalApiOrigin = configuredHost === "localhost" || configuredHost === "0
   configuredHost === "[::1]" || configuredHost.startsWith("127.");
 const isObsoleteOrigin = configuredHost.includes("crimelensai-backend");
 const configuredApiOrigin = (isLocalApiOrigin || isObsoleteOrigin) ? "" : rawConfiguredOrigin;
-const API_BASE_URL = import.meta.env.PROD && !configuredApiOrigin
-  ? PRODUCTION_API_ORIGIN
-  : (configuredApiOrigin || (import.meta.env.PROD ? PRODUCTION_API_ORIGIN : ""));
+const API_BASE_URL = import.meta.env.VITE_USE_SAME_ORIGIN === "true"
+  ? ""
+  : configuredApiOrigin || (import.meta.env.PROD ? PRODUCTION_API_ORIGIN : "");
 const TOKEN_KEY = "crimelens_auth_token";
 
 /**

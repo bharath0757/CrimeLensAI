@@ -34,6 +34,7 @@ def main():
         run_sql_file(
             connection,
             ROOT / "database" / "migrations" / "003_runtime_roles.sql",
+            ROOT / "database" / "migrations" / "004_document_integrity.sql",
         )
 
         print("Database migrations completed successfully")

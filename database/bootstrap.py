@@ -12,6 +12,7 @@ EXPECTED_MIGRATIONS = {
     "001_audit_outbox",
     "002_structured_ingestion",
     "003_runtime_roles",
+    "004_document_integrity",
 }
 
 
@@ -43,6 +44,7 @@ def psql_environment(database_url: str) -> dict[str, str]:
         "user": "PGUSER",
         "password": "PGPASSWORD",
         "sslmode": "PGSSLMODE",
+        "sslrootcert": "PGSSLROOTCERT",
         "options": "PGOPTIONS",
     }
     for source, target in mapping.items():

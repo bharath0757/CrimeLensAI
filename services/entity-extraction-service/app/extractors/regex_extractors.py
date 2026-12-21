@@ -18,6 +18,7 @@ import re
 from typing import TypedDict
 
 from app.core.config import settings
+from app.extractors.normalizers import ascii_digits
 
 
 class RawMatch(TypedDict):
@@ -183,7 +184,7 @@ def extract_upis(text: str) -> list[RawMatch]:
 # ==================================================================
 
 _AADHAAR_PATTERN = re.compile(
-    r"(?i:\baadhaa?r(?:\s+(?:number|no\.?))?\s*[:#-]?\s*)"
+    r"(?i:(?<!\w)(?:aadhaa?r|आधार|ఆధార్)(?:[ \t]+(?:number|no\.?|संख्या|नंबर|సంఖ్య|నంబర్))?[ \t]*[:#-]?[ \t]*)"
     r"(?P<value>[2-9]\d{3}[ -]?\d{4}[ -]?\d{4})(?!\d)"
 )
 _PAN_PATTERN = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b", re.IGNORECASE)
@@ -193,7 +194,8 @@ _EMAIL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 _BANK_ACCOUNT_PATTERN = re.compile(
-    r"(?i)\b(?:bank\s+)?(?:a/?c|account)(?:\s+(?:number|no\.?))?\s*[:#-]?\s*(\d{9,18})\b"
+    r"(?i)(?<!\w)(?:bank[ \t]+|बैंक[ \t]+|బ్యాంకు[ \t]+)?(?:a/?c|account|खाता|ఖాతా)"
+    r"(?:[ \t]+(?:number|no\.?|संख्या|नंबर|సంఖ్య|నంబర్))?[ \t]*[:#-]?[ \t]*(\d{9,18})\b"
 )
 _IPC_PATTERN = re.compile(
     r"(?i)\b(?:(?:section|sec\.?)\s*)?(?P<section>\d{1,3}[A-Z]?)\s*"
@@ -227,6 +229,28 @@ _ORG_CONTEXT_PATTERNS = [
                r"Trading|Holdings|Bank|Foundation|Company|Services))\b"),
 ]
 
+_FIR_LABELS = {
+    "PERSON": (
+        "शिकायतकर्ता(?: का नाम)?|पीड़ित(?: का नाम)?|पीड़िता(?: का नाम)?|आरोपी(?: का नाम)?|गवाह(?: का नाम)?|"
+        "ఫిర్యాదుదారు(?: పేరు)?|బాధితుడు(?: పేరు)?|బాధితురాలు(?: పేరు)?|నిందితుడు(?: పేరు)?|సాక్షి(?: పేరు)?"
+    ),
+    "LOCATION": "घटनास्थल|घटना का स्थान|సంఘటన స్థలం|ఘటనా స్థలం",
+    "ORG": "संगठन|संस्था|సంస్థ",
+}
+# Use an explicit field separator and keep matches on the same line.
+_FIR_FIELDS = {
+    kind: re.compile(
+        rf"(?m)^[ \t]*(?:{labels})[ \t]*[:=\u2013-][ \t]*"
+        r"(?P<value>[\u0900-\u0963\u0970-\u097f\u0c00-\u0c65A-Za-z]"
+        r"[\u0900-\u097f\u0c00-\u0c7fA-Za-z.\u200c\u200d \t]{0,98}?"
+        r"[\u0900-\u097f\u0c00-\u0c7fA-Za-z])(?=[ \t]*[.;,]?[ \t]*(?:$|\r|\f))"
+    )
+    for kind, labels in _FIR_LABELS.items()
+}
+_LOCAL_SECTION = re.compile(
+    r"(?<!\w)(?:आईपीसी|बीएनएस|ఐపీసీ|ఐపిసి|బీఎన్ఎస్|భారతీయ న్యాయ సంహిత|भारतीय न्याय संहिता)"
+    r"[ \t]*(?:(?:धारा|సెక్షన్)[ \t]*)?[:#]?[ \t]*\d{1,3}[A-Z]?(?!\d)"
+)
 
 def _simple_matches(
     text: str,
@@ -282,6 +306,8 @@ def extract_context_entities(text: str) -> list[RawMatch]:
         matches.extend(_simple_matches(text, pattern, "LOCATION", 0.70, "value"))
     for pattern in _ORG_CONTEXT_PATTERNS:
         matches.extend(_simple_matches(text, pattern, "ORG", 0.75, "value"))
+    for kind, pattern in _FIR_FIELDS.items():
+        matches.extend(_simple_matches(text, pattern, kind, 0.72, "value"))
     return matches
 
 
@@ -291,10 +317,15 @@ def extract_context_entities(text: str) -> list[RawMatch]:
 
 def run_all_regex(text: str) -> list[RawMatch]:
     """Run all regex extractors and return combined matches."""
+    original = text
+    text = ascii_digits(text)
     results: list[RawMatch] = []
     results.extend(extract_phones(text))
     results.extend(extract_vehicles(text))
     results.extend(extract_upis(text))
     results.extend(extract_extended_identifiers(text))
     results.extend(extract_context_entities(text))
+    results.extend(_simple_matches(text, _LOCAL_SECTION, "IPC_SECTION", 0.90))
+    for match in results:
+        match["value"] = original[match["start_offset"]:match["end_offset"]]
     return results
