@@ -1,8 +1,9 @@
 from datetime import UTC, datetime, timedelta
 
+from sqlalchemy import text
+
 from app.schemas.dashboard import ConnectionAlert
 from app.services import anomaly_scan
-from sqlalchemy import text
 
 
 def test_atomic_scan_visibility_replay_and_ack(database):

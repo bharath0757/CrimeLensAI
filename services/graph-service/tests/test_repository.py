@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.repositories.graph_repository import GraphRepository
 
 

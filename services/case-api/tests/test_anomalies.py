@@ -4,6 +4,8 @@ from unittest.mock import AsyncMock
 
 import httpx
 import pytest
+from fastapi import HTTPException
+
 from app.repositories.case_repo import InMemoryCaseRepository
 from app.repositories.entity_repo import InMemoryEntityRepository
 from app.repositories.relationship_repo import InMemoryRelationshipRepository
@@ -11,7 +13,6 @@ from app.schemas.case import CaseCreate
 from app.schemas.entity import EntityCreate, EntityType
 from app.schemas.user import UserResponse
 from app.services.anomalies import AnomalyService
-from fastapi import HTTPException
 
 
 def _user(role: str = "INVESTIGATOR") -> UserResponse:

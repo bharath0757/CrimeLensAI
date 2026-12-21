@@ -7,11 +7,12 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from app.services import ocr
-from app.services.document_text import DocumentTextUnavailable, decode_document
 from PIL import Image, ImageDraw, ImageFont, features
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen.canvas import Canvas
+
+from app.services import ocr
+from app.services.document_text import DocumentTextUnavailable, decode_document
 
 FONT_DIR = Path("/usr/share/fonts/truetype/noto")
 

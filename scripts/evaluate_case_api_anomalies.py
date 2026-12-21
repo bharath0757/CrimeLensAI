@@ -21,8 +21,9 @@ def csv_rows(path):
 
 
 def main():
-    from app.services.anomaly_rules import detect
     from test_anomaly_rules import labelled
+
+    from app.services.anomaly_rules import detect
 
     print("# Synthetic anomaly validation\n")
     print(

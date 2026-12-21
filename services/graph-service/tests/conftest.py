@@ -1,6 +1,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.models import EntityInput, EntityType
 from app.services.analytics_service import AnalyticsService
 from app.services.graph_service import GraphService

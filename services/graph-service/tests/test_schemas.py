@@ -1,10 +1,11 @@
 import pytest
+from pydantic import ValidationError
+
 from app.models.schemas import (
     EntityType,
     EntityUpsertRequest,
     RelationshipCreateRequest,
 )
-from pydantic import ValidationError
 
 
 class TestEntityUpsertRequest:

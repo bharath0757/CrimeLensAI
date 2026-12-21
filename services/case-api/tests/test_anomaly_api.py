@@ -2,13 +2,13 @@ import asyncio
 from unittest.mock import Mock
 
 import pytest
+from fastapi.testclient import TestClient
+
 from app.api.deps import get_case_repository, get_current_user
 from app.api.v1.endpoints import dashboard
 from app.main import app
 from app.repositories.case_repo import InMemoryCaseRepository
 from app.schemas.case import CaseCreate
-from fastapi.testclient import TestClient
-
 from tests.test_alerts_dashboard import user
 
 

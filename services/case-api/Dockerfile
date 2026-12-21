@@ -16,7 +16,7 @@ COPY app ./app
 RUN find app -type f -name '*.py' -exec chmod 644 {} +
 
 FROM base AS test
-RUN pip install --no-cache-dir pytest ruff
+RUN pip install --no-cache-dir pytest ruff==0.17.8
 COPY tests ./tests
 RUN find tests -type f -name '*.py' -exec chmod 644 {} +
 CMD ["python", "-m", "pytest", "-q"]

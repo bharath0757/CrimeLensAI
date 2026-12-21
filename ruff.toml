@@ -8,3 +8,8 @@ ignore = [
   "B008",   # FastAPI dependency and parameter marker calls are intentional defaults.
   "EXE002", # Git executable-bit checks are unreliable on Windows worktrees.
 ]
+
+[lint.isort]
+# All five services use these package names. Classify them consistently
+# whether Ruff runs from the repository or inside a service image.
+known-first-party = ["app", "tests"]

@@ -3,6 +3,7 @@
 from unittest.mock import MagicMock
 
 import pytest
+
 from app.models import EntityInput, RelationshipInput
 from app.store import InMemoryGraphStore, Neo4jGraphStore
 

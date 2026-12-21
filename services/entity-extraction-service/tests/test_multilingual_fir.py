@@ -1,6 +1,7 @@
 """FIR fields and native numerals must preserve original Unicode source spans."""
 
 import pytest
+
 from app.extractors.pipeline import run_extraction
 
 

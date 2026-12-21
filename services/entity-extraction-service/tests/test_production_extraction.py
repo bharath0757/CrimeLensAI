@@ -1,6 +1,7 @@
 """Regressions for arbitrary narrative extraction and identifier safety."""
 
 import pytest
+
 from app.extractors.pipeline import run_extraction
 from app.extractors.resolver import resolve_entities
 from app.models.schemas import ExtractedEntityResponse

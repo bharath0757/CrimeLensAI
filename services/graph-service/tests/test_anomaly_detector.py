@@ -1,10 +1,11 @@
 from datetime import UTC, datetime, timedelta
 
+from fastapi.testclient import TestClient
+
 from app.models import EntityInput, EntityType, RelationshipInput
 from app.models.evidence import EvidenceSource, RelationshipEvidence
 from app.services.anomaly_detector import AnomalyDetector, IsolationForestScorer
 from app.store import InMemoryGraphStore
-from fastapi.testclient import TestClient
 
 SHA = "a" * 64
 
