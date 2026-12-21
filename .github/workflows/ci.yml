@@ -102,6 +102,13 @@ jobs:
             crimelens-ledger-integration-test
       - name: Verify real FIR, structured evidence, and audit workflows
         run: |
+          # Bulk synthetic seeding enqueues audit events before the smoke cases.
+          # Give that initial backlog time to drain on a clean runner.
+          timeout 300 bash -ec '
+            until [ "$(docker compose -p crimelens-ci exec -T postgres psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "SELECT count(*) FROM audit_outbox WHERE delivered_at IS NULL")" = 0 ]; do
+              sleep 3
+            done
+          '
           docker compose -p crimelens-ci exec -T api mkdir -p /tmp/verification
           docker compose -p crimelens-ci cp scripts/. api:/tmp/verification/
           docker compose -p crimelens-ci exec -T \
