@@ -31,10 +31,13 @@ def main():
             connection,
             ROOT / "database" / "migrations" / "002_structured_ingestion.sql",
         )
-        run_sql_file(
-            connection,
-            ROOT / "database" / "migrations" / "003_runtime_roles.sql",
-        )
+        for migration in (
+            "003_runtime_roles.sql",
+            "004_multisource_ingestion.sql",
+            "005_anomaly_alerts.sql",
+            "004_document_integrity.sql",
+        ):
+            run_sql_file(connection, ROOT / "database" / "migrations" / migration)
 
         print("Database migrations completed successfully")
 

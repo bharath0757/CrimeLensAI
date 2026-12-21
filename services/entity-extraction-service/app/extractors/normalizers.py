@@ -11,6 +11,14 @@ preserved separately — normalization never destroys provenance.
 from __future__ import annotations
 
 import re
+from unicodedata import normalize as unicode_normalize
+
+_INDIC_DIGITS = str.maketrans("०१२३४५६७८९౦౧౨౩౪౫౬౭౮౯", "01234567890123456789")
+
+
+def ascii_digits(value: str) -> str:
+    """Translate supported native numerals without changing source offsets."""
+    return value.translate(_INDIC_DIGITS)
 
 
 def normalize_person(value: str) -> str:
@@ -18,7 +26,7 @@ def normalize_person(value: str) -> str:
 
     ``" RAJESH  KUMAR "`` → ``"rajesh kumar"``
     """
-    return " ".join(value.split()).lower()
+    return " ".join(unicode_normalize("NFC", value).split()).casefold()
 
 
 def normalize_phone(value: str) -> str:
@@ -124,6 +132,8 @@ def normalize(entity_type: str, value: str) -> str:
     Falls back to stripped lowercase if the type is unknown.
     """
     fn = _NORMALIZERS.get(entity_type)
+    if entity_type not in {"PERSON", "LOCATION", "ORG", "EMAIL", "UPI_ID"}:
+        value = ascii_digits(value)
     if fn is None:
         return value.strip().lower()
     return fn(value)

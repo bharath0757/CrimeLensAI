@@ -1,5 +1,7 @@
 FROM node:24-alpine AS build
 WORKDIR /app
+ARG VITE_USE_SAME_ORIGIN=true
+ENV VITE_USE_SAME_ORIGIN=$VITE_USE_SAME_ORIGIN
 COPY package*.json ./
 RUN npm ci
 COPY . .

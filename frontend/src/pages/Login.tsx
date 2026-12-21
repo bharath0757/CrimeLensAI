@@ -11,7 +11,8 @@ export function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const showDemoAccounts = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false";
+  const showDemoAccounts = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === "true" ||
+    (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false");
 
   // If user is already authenticated, redirect to dashboard.
   if (isAuthenticated) {

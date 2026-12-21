@@ -25,6 +25,7 @@ class DocumentRepositoryInterface(ABC):
         file_size_bytes: int,
         file_path: str,
         uploaded_by: str,
+        content_sha256: str | None = None,
     ) -> DocumentResponse:
         pass
 
@@ -76,6 +77,7 @@ class InMemoryDocumentRepository(DocumentRepositoryInterface):
         file_size_bytes: int,
         file_path: str,
         uploaded_by: str,
+        content_sha256: str | None = None,
     ) -> DocumentResponse:
         doc_id = f"doc-{uuid.uuid4().hex[:8]}"
         now = datetime.now(UTC)
@@ -87,6 +89,7 @@ class InMemoryDocumentRepository(DocumentRepositoryInterface):
             "file_type": file_type,
             "file_size_bytes": file_size_bytes,
             "file_path": file_path,
+            "content_sha256": content_sha256,
             "processing_status": ProcessingStatus.PENDING,
             "extracted_entity_count": 0,
             "extracted_relationship_count": 0,

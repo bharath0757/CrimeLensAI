@@ -1,4 +1,5 @@
 import io
+from pathlib import Path
 
 
 def test_upload_document_success(client, admin_auth_headers):
@@ -63,3 +64,24 @@ def test_processing_rejects_fake_pdf(client, admin_auth_headers):
     assert status_resp.status_code == 200
     assert status_resp.json()["document_id"] == doc_id
     assert status_resp.json()["processing_status"] == "FAILED"
+
+
+def test_upload_digest_detects_modified_evidence_before_processing(client, admin_auth_headers, monkeypatch, tmp_path):
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "UPLOAD_DIR", str(tmp_path))
+    case_id = client.get("/api/v1/cases", headers=admin_auth_headers).json()["items"][0]["id"]
+    upload = client.post(
+        f"/api/v1/cases/{case_id}/documents", headers=admin_auth_headers,
+        files={"file": ("fir.txt", b"Original evidence")},
+    )
+    assert upload.status_code == 201
+    document_id = upload.json()["id"]
+    url = f"/api/v1/documents/{document_id}/integrity"
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=admin_auth_headers).json()["status"] == "verified"
+    Path(upload.json()["file_path"]).write_bytes(b"Altered evidence")
+    assert client.get(url, headers=admin_auth_headers).json()["status"] == "mismatch"
+    response = client.post(f"/api/v1/documents/{document_id}/process", headers=admin_auth_headers)
+    assert response.status_code == 422
+    assert "differs from the original" in response.json()["detail"]

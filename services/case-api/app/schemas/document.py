@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict
 
@@ -20,6 +20,7 @@ class DocumentResponse(BaseModel):
     file_type: str
     file_size_bytes: int
     file_path: str | None = None
+    content_sha256: str | None = None
     processing_status: ProcessingStatus
     extracted_entity_count: int = 0
     extracted_relationship_count: int = 0
@@ -34,6 +35,12 @@ class DocumentResponse(BaseModel):
 class DocumentListResponse(BaseModel):
     total: int
     items: list[DocumentResponse]
+
+
+class DocumentIntegrityResponse(BaseModel):
+    document_id: str
+    status: Literal["unavailable", "unreadable", "verified", "mismatch"]
+    sha256: str | None
 
 
 class DocumentProcessingStatusResponse(BaseModel):

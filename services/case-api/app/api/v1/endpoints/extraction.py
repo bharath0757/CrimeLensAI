@@ -15,7 +15,10 @@ from app.integrations.ai_integration import AIServiceInterface, ExtractionResult
 from app.schemas.user import UserResponse
 from app.services.document_text import (
     MAX_TEXT_CHARACTERS,
+    DocumentText,
     DocumentTextError,
+    DocumentTextUnavailable,
+    PageSource,
     decode_document,
 )
 
@@ -39,15 +42,21 @@ class PreviewRequest(BaseModel):
 class PreviewResponse(ExtractionResult):
     text: str
     document_sha256: str | None = None
+    pages: list[PageSource] = Field(default_factory=list)
 
 
-async def _preview(text: str, ai_service: AIServiceInterface, sha256: str | None = None) -> PreviewResponse:
+async def _preview(text: str, ai_service: AIServiceInterface, source: DocumentText | None = None) -> PreviewResponse:
     try:
         result = await ai_service.extract_text(text)
     except (httpx.HTTPError, ValueError) as exc:
         logger.warning("Extraction preview failed: error_type=%s", type(exc).__name__)
         raise HTTPException(503, "Extraction service unavailable or returned invalid results. Retry shortly.") from exc
-    return PreviewResponse(**result.model_dump(), text=text, document_sha256=sha256)
+    if source is not None:
+        result = result.with_document_source(source)
+    return PreviewResponse(
+        **result.model_dump(), text=text, document_sha256=source.sha256 if source else None,
+        pages=list(source.pages) if source else [],
+    )
 
 
 @router.post("/extraction/preview", response_model=PreviewResponse)
@@ -60,12 +69,14 @@ async def preview_text(body: PreviewRequest, current_user: CurrentUser, ai_servi
 async def preview_file(
     file: Annotated[UploadFile, File()], current_user: CurrentUser, ai_service: AIService,
 ):
-    """Read a text-based FIR; source offsets refer to the returned converted text."""
+    """Read a digital or scanned FIR with source page and converted text offsets."""
     raw = await file.read(settings.MAX_FILE_SIZE_BYTES + 1)
     if len(raw) > settings.MAX_FILE_SIZE_BYTES:
         raise HTTPException(413, "Document exceeds the upload size limit.")
     try:
         source = await asyncio.to_thread(decode_document, raw, Path(file.filename or "").suffix)
+    except DocumentTextUnavailable as exc:
+        raise HTTPException(503, str(exc)) from exc
     except DocumentTextError as exc:
         raise HTTPException(422, str(exc)) from exc
-    return await _preview(source.text, ai_service, source.sha256)
+    return await _preview(source.text, ai_service, source)

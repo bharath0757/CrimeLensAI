@@ -3,6 +3,8 @@
 > **Smart India Hackathon 2026** · PS SIH26189 · Ministry of Home Affairs / NCRB Women Safety Division
 > Theme: Blockchain & Cybersecurity · Category: Software
 
+[Watch the CrimeLensAI project demo on YouTube](https://youtu.be/E5US4Q6UJoI?si=FBGBtS8QLW5kGzFW)
+
 ## Why This Exists
 Every day, FIRs are filed across thousands of police stations in India - each recorded in isolation. CrimeLensAI breaks this fragmentation by ingesting case data, extracting entities (people, phone numbers, vehicles, UPI IDs, locations) using NLP, linking them across cases in a graph database, and surfacing hidden connections. Every relationship is backed by a tamper-evident, hash-chained audit record traceable to its exact source.
 
@@ -143,10 +145,16 @@ python scripts/reset_demo_data.py
 
 ### Production deployment
 
+- For the Stage 1 AWS handoff, see [AWS deployment](deployment/aws/README.md)
+  and the [FIR evaluation protocol](docs/development/fir-evaluation.md).
+
 - Import `render.yaml` as a Render Blueprint for PostgreSQL and all backend
   services. Provide the prompted administrator, Vercel-origin, and Neo4j secrets.
-- Deploy `frontend/` to Vercel and set
-  `VITE_API_BASE_URL=https://<render-api-host>/api/v1`.
+- Deploy to Vercel with either the repository root (using the root `vercel.json`)
+  or `frontend/` as the Vercel Root Directory (using `frontend/vercel.json`). Set
+  `VITE_API_BASE_URL=https://<render-api-host>` (origin only; no `/api/v1` path).
+- Keep `VITE_ENABLE_DEMO_ACCOUNTS=false` unless public quick-fill demo accounts
+  are explicitly required for that deployment.
 - Follow `deployment/render/README.md` for the release checks. Production demo
   seeding remains off unless explicitly enabled.
 

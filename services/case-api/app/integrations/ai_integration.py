@@ -20,12 +20,15 @@ from app.repositories.registry import (
 )
 from app.schemas.document import DocumentProcessingStatusResponse, ProcessingStatus
 from app.schemas.entity import EntityCreate, EntityType, EntityUpdate
-from app.services.document_text import DocumentTextError, read_document
+from app.services.document_text import DocumentText, DocumentTextError, PageSource, read_document
 
 logger = logging.getLogger(__name__)
 _TYPE_MAP = {"PHONE": "PHONE_NUMBER", "ORG": "ORGANIZATION"}
 _VICTIM_CONTEXT = re.compile(
-    r"\b(?:victim|complainant)(?:'s)?(?:\s+(?:name|phone|mobile|email|aadhaar|pan|passport|account|upi))?\s*[:=-]?\s*$",
+    r"(?<!\w)(?:victim|complainant|पीड़ित|पीड़िता|शिकायतकर्ता|బాధితుడు|బాధితురాలు|ఫిర్యాదుదారు)"
+    r"(?:'s|[ \t]+का)?(?:[ \t]+(?:name|phone|mobile|email|aadhaar|pan|passport|account|upi|"
+    r"नाम|फ़ोन|फोन|मोबाइल|आधार|ईमेल|खाता|पासपोर्ट|పేరు|ఫోన్|మొబైల్|ఆధార్|ఈమెయిల్|ఖాతా|పాస్‌పోర్ట్))?"
+    r"\s*[:=\u2013-]?\s*$",
     re.IGNORECASE,
 )
 
@@ -40,12 +43,40 @@ class ExtractionMention(BaseModel):
     end_offset: int = Field(ge=0)
     source_field: str
     case_id: str | None = None
+    page_number: int | None = None
+    page_start_offset: int | None = None
+    page_end_offset: int | None = None
+    text_source: str | None = None
+    ocr_confidence: float | None = None
 
 
 class ExtractionResult(BaseModel):
     entities: list[ExtractionMention]
     model: str
     warnings: list[str] = Field(default_factory=list)
+
+    def with_document_source(self, source: DocumentText) -> ExtractionResult:
+        mentions = []
+        warnings = [*self.warnings, *source.warnings]
+        for mention in self.entities:
+            page = source.page_for(mention.start_offset, mention.end_offset)
+            if page:
+                mentions.append(mention.model_copy(update=_page_fields(page, mention)))
+            elif not source.pages:
+                mentions.append(mention)
+        if len(mentions) != len(self.entities):
+            warnings.append("A candidate spanning multiple pages was omitted. Review the original pages.")
+        return self.model_copy(update={"entities": mentions, "warnings": warnings})
+
+
+def _page_fields(page: PageSource, mention: ExtractionMention) -> dict:
+    return {
+        "page_number": page.page_number,
+        "page_start_offset": mention.start_offset - page.start_offset,
+        "page_end_offset": mention.end_offset - page.start_offset,
+        "text_source": page.text_source,
+        "ocr_confidence": page.ocr_confidence,
+    }
 
 
 class AIServiceInterface(ABC):
@@ -101,8 +132,8 @@ class IntegratedAIService(AIServiceInterface):
             return False
         await self._doc_repo.update_status(document_id, ProcessingStatus.PROCESSING)
         try:
-            source = await asyncio.to_thread(read_document, file_path)
-            result = await self.extract_text(source.text, case_id)
+            source = await asyncio.to_thread(read_document, file_path, document.content_sha256)
+            result = (await self.extract_text(source.text, case_id)).with_document_source(source)
             grouped: dict[tuple[EntityType, str], list[ExtractionMention]] = {}
             for mention in result.entities:
                 kind = EntityType(_TYPE_MAP.get(mention.entity_type, mention.entity_type))
@@ -128,6 +159,10 @@ class IntegratedAIService(AIServiceInterface):
                         "start_offset": mention.start_offset, "end_offset": mention.end_offset,
                         "source_field": "document_text", "value": mention.value,
                     }
+                    if mention.page_number is not None:
+                        occurrence.update(mention.model_dump(include={
+                            "page_number", "page_start_offset", "page_end_offset", "text_source", "ocr_confidence",
+                        }))
                     if occurrence not in occurrences:
                         occurrences.append(occurrence)
                 properties = {

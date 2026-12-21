@@ -39,7 +39,6 @@ class Settings(BaseSettings):
         "http://127.0.0.1:4173",
         "http://localhost:8000",
         "http://127.0.0.1:8000",
-        "https://crime-lens-ai-two.vercel.app",
     ]
 
     @field_validator("ALLOWED_ORIGINS", mode="before")
@@ -64,6 +63,7 @@ class Settings(BaseSettings):
     # File Upload Settings
     UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "uploads")
     MAX_FILE_SIZE_BYTES: int = 50 * 1024 * 1024  # 50 MB
+    OCR_EXECUTABLE: str = "tesseract"
     ALLOWED_EXTENSIONS: list[str] = ["pdf", "txt", "docx", "png", "jpg", "jpeg", "csv", "json", "log"]
 
     # External Integration Endpoints
@@ -110,6 +110,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires all internal service URLs")
             if self.DEBUG or "*" in self.ALLOWED_ORIGINS:
                 raise ValueError("Production cannot enable DEBUG or wildcard CORS")
+            if "ALLOWED_ORIGINS" not in self.model_fields_set:
+                raise ValueError("Production must set ALLOWED_ORIGINS explicitly, using [] for same-origin hosting")
         return self
 
     model_config = SettingsConfigDict(

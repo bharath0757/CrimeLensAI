@@ -31,7 +31,8 @@ import type {
 import type { IngestionReceipt, StructuredEvidenceKind } from "./contracts";
 
 const PRODUCTION_API_ORIGIN = "https://crimelensai-lmsi.onrender.com";
-const rawConfiguredOrigin = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "");
+const configuredOriginSetting = (import.meta.env.VITE_API_BASE_URL || "").trim();
+const rawConfiguredOrigin = configuredOriginSetting.replace(/\/+$/, "");
 const configuredHost = (() => {
   try {
     return new URL(rawConfiguredOrigin).hostname.toLowerCase();
@@ -45,7 +46,8 @@ const isObsoleteOrigin = configuredHost.includes("crimelensai-backend");
 const configuredApiOrigin = (isLocalApiOrigin || isObsoleteOrigin) ? "" : rawConfiguredOrigin;
 const runtimeHost = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
 const isLocalBrowserHost = runtimeHost === "localhost" || runtimeHost === "127.0.0.1" || runtimeHost === "[::1]";
-const API_BASE_URL = rawConfiguredOrigin === "/" || (isLocalBrowserHost && !configuredApiOrigin)
+const API_BASE_URL = import.meta.env.VITE_USE_SAME_ORIGIN === "true" ||
+  configuredOriginSetting === "/" || (isLocalBrowserHost && !configuredApiOrigin)
   ? ""
   : (import.meta.env.PROD && !configuredApiOrigin
     ? PRODUCTION_API_ORIGIN

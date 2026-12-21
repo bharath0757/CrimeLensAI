@@ -137,6 +137,11 @@ export interface ExtractionMention {
   start_offset: number;
   end_offset: number;
   source_field: string;
+  page_number?: number | null;
+  page_start_offset?: number | null;
+  page_end_offset?: number | null;
+  text_source?: "embedded" | "ocr" | null;
+  ocr_confidence?: number | null;
 }
 
 export interface ExtractionPreview {

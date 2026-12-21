@@ -331,7 +331,10 @@ class PostgresDocumentRepository(DocumentRepositoryInterface):
                 return [self._response(row) for row in rows], total
         return await _run(operation)
 
-    async def create(self, case_id, filename, original_filename, file_type, file_size_bytes, file_path, uploaded_by):
+    async def create(
+        self, case_id, filename, original_filename, file_type, file_size_bytes,
+        file_path, uploaded_by, content_sha256=None,
+    ):
         def operation():
             now = datetime.now(UTC)
             params = {
@@ -342,6 +345,7 @@ class PostgresDocumentRepository(DocumentRepositoryInterface):
                 "file_type": file_type,
                 "file_size_bytes": file_size_bytes,
                 "file_path": file_path,
+                "content_sha256": content_sha256,
                 "uploaded_by": uploaded_by,
                 "created_at": now,
                 "updated_at": now,
@@ -350,8 +354,8 @@ class PostgresDocumentRepository(DocumentRepositoryInterface):
                 row = connection.execute(
                     text(
                         "INSERT INTO documents "
-                        "(id,case_id,filename,original_filename,file_type,file_size_bytes,file_path,uploaded_by,created_at,updated_at) "
-                        "VALUES (:id,:case_id,:filename,:original_filename,:file_type,:file_size_bytes,:file_path,:uploaded_by,:created_at,:updated_at) "
+                        "(id,case_id,filename,original_filename,file_type,file_size_bytes,file_path,content_sha256,uploaded_by,created_at,updated_at) "
+                        "VALUES (:id,:case_id,:filename,:original_filename,:file_type,:file_size_bytes,:file_path,:content_sha256,:uploaded_by,:created_at,:updated_at) "
                         "RETURNING *"
                     ),
                     params,

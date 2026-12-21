@@ -5,6 +5,7 @@
 \ir migrations/003_runtime_roles.sql
 \ir migrations/004_multisource_ingestion.sql
 \ir migrations/005_anomaly_alerts.sql
+\ir migrations/004_document_integrity.sql
 \if :{?seed_synthetic}
 \else
 \set seed_synthetic false

@@ -50,7 +50,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --target test -t "crimelens-${{ matrix.service }}-test" "services/${{ matrix.service }}"
-      - run: docker run --rm "crimelens-${{ matrix.service }}-test"
+      - run: docker run --rm -e REQUIRE_REAL_OCR=1 "crimelens-${{ matrix.service }}-test"
 
   compose-smoke:
     runs-on: ubuntu-latest

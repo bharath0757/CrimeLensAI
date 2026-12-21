@@ -2,18 +2,31 @@
 
 Exercises login, file preview/upload, extraction, Postgres storage, direct Neo4j
 membership, cross-case linkage, dashboard and automatic audit verification.
-Retains the generated synthetic cases so the browser can inspect the same result.
-PDF export and production deployment are separate gates, not claimed by this test.
+Checks OCR on a raster PDF, verifies PDF export, and retains the test cases for browser review.
 """
 
+import hashlib
 import json
 import os
 import time
 import uuid
+from io import BytesIO
+from textwrap import wrap
 
 import httpx
+from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
+
+
+def scanned_pdf(narrative: str) -> bytes:
+    output = BytesIO()
+    with Image.new("L", (1600, 1000), "white") as scan:
+        draw = ImageDraw.Draw(scan)
+        font = ImageFont.load_default(size=35)
+        draw.multiline_text((75, 100), "\n".join(wrap(narrative, 75)), fill="black", font=font, spacing=19)
+        scan.save(output, format="PDF", resolution=180)
+    return output.getvalue()
 
 
 def main():
@@ -52,9 +65,16 @@ def main():
         auth = call("POST", "/api/v1/auth/login", json={"email": email, "password": password})
         client.headers["Authorization"] = f"Bearer {auth['access_token']}"
         for index, narrative in enumerate(narratives):
-            filename = f"synthetic-unfamiliar-{index}.txt"
-            preview = call("POST", "/api/v1/extraction/preview-file", files={"file": (filename, narrative.encode())})
-            assert preview["text"] == narrative
+            scanned = index == 0
+            filename = f"synthetic-unfamiliar-{index}.{'pdf' if scanned else 'txt'}"
+            raw = scanned_pdf(narrative) if scanned else narrative.encode()
+            preview = call("POST", "/api/v1/extraction/preview-file", files={"file": (filename, raw)})
+            if scanned:
+                assert preview["pages"][0]["text_source"] == "ocr"
+                assert all(mention["page_number"] == 1 for mention in preview["entities"])
+            else:
+                assert preview["text"] == narrative
+            assert preview["document_sha256"] == hashlib.sha256(raw).hexdigest()
             assert any(mention["entity_type"] == "PHONE" for mention in preview["entities"])
             assert preview["model"] != "test-contract"
             case = call("POST", "/api/v1/cases", json={
@@ -62,11 +82,13 @@ def main():
                 "case_number": f"SMOKE-{suffix}-{index}", "tags": ["synthetic-verification"],
             })
             case_ids.append(case["id"])
-            document = call("POST", f"/api/v1/cases/{case['id']}/documents", files={"file": (filename, narrative.encode())})
+            document = call("POST", f"/api/v1/cases/{case['id']}/documents", files={"file": (filename, raw)})
             processed = call("POST", f"/api/v1/documents/{document['id']}/process")
             assert processed["success"]
             stored = call("GET", f"/api/v1/documents/{document['id']}")
             assert stored["processing_status"] == "COMPLETED"
+            integrity = call("GET", f"/api/v1/documents/{document['id']}/integrity")
+            assert integrity["status"] == "verified" and integrity["sha256"] == preview["document_sha256"]
             entities = call("GET", f"/api/v1/cases/{case['id']}/entities")
             for entity in entities["items"]:
                 reviewed = entity
@@ -83,7 +105,9 @@ def main():
                         json={"reason": "Verify source provenance for the isolated production workflow"},
                     )
                 for occurrence in reviewed["properties"]["occurrences"]:
-                    assert narrative[occurrence["start_offset"]:occurrence["end_offset"]] == occurrence["value"]
+                    assert preview["text"][occurrence["start_offset"]:occurrence["end_offset"]] == occurrence["value"]
+                    if scanned:
+                        assert occurrence["page_number"] == 1 and occurrence["text_source"] == "ocr"
             assert any(entity["entity_type"] == "PHONE_NUMBER" for entity in entities["items"])
 
         linked = call("GET", f"/api/v1/cases/{case_ids[0]}/linkage")
@@ -144,7 +168,12 @@ def main():
             assert all(entry["actor"] == auth["user"]["id"] for entry in chain["items"])
             verification = call("GET", f"/api/v1/ledger/verify/{chain['items'][0]['id']}", params={"case_id": case_id})
             assert verification["verified"]
-    print(json.dumps({"case_ids": case_ids, "real_extraction": True, "victim_masking_and_audited_unmask": True, "postgres_verified": True, "neo4j_shared_phone_verified": True, "five_signal_case_linkage": True, "officer_alert_created": True, "audit_verified": True, "retained_synthetic_cases": True}))
+            report = client.get(f"/api/v1/cases/{case_id}/evidence-report.pdf")
+            report.raise_for_status()
+            assert report.content.startswith(b"%PDF-")
+            assert report.headers["x-report-sha256"] == hashlib.sha256(report.content).hexdigest()
+            assert report.headers["x-audit-event-id"]
+    print(json.dumps({"case_ids": case_ids, "scanned_pdf_ocr": True, "real_extraction": True, "victim_masking_and_audited_unmask": True, "postgres_verified": True, "neo4j_shared_phone_verified": True, "five_signal_case_linkage": True, "officer_alert_created": True, "document_integrity": True, "audit_verified": True, "pdf_export": True, "retained_synthetic_cases": True}))
 
 
 if __name__ == "__main__":
