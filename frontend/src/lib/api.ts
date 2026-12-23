@@ -31,7 +31,7 @@ import type {
 } from "./contracts";
 import type { IngestionReceipt, StructuredEvidenceKind } from "./contracts";
 
-const PRODUCTION_API_ORIGIN = "https://crimelens-api.onrender.com";
+const PRODUCTION_API_ORIGIN = "https://crimelens-api-xdye.onrender.com";
 const configuredOriginSetting = (import.meta.env.VITE_API_BASE_URL || "").trim();
 const rawConfiguredOrigin = configuredOriginSetting.replace(/\/+$/, "");
 const configuredHost = (() => {
@@ -365,7 +365,8 @@ export const api = {
   // Entities
   graph: {
     getCaseGraph: (caseId: string) => request(`/api/v1/cases/${caseId}/graph`),
-    getCaseLinkage: (caseId: string) => request<CaseLinkageResponse>(`/api/v1/cases/${caseId}/linkage`),
+    getCaseLinkage: (caseId: string, signal?: AbortSignal) =>
+      request<CaseLinkageResponse>(`/api/v1/cases/${caseId}/linkage`, { signal }),
     getCaseInsights: (caseId: string) => request<CaseInsightsResponse>(`/api/v1/cases/${caseId}/insights`),
     getCaseInfluencers: (caseId: string, limit = 10) => request<CaseInfluencersResponse>(`/api/v1/cases/${caseId}/influencers?limit=${limit}`),
     getCaseCommunities: (caseId: string) => request<CaseCommunitiesResponse>(`/api/v1/cases/${caseId}/communities`),

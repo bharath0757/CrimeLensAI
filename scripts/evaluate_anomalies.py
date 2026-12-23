@@ -120,6 +120,7 @@ def main() -> None:
     record_ids = {
         edge_id: edge.get("evidence_record_id") for edge_id, edge in store.relationships.items()
     }
+    ranked_matches = []
     for item in findings:
         detector = item["detector"]
         records = {record_ids.get(edge_id) for edge_id in item["edge_ids"]}
@@ -132,6 +133,7 @@ def main() -> None:
             if len(records & planted) >= minimum:
                 matches[pattern["pattern_id"]].append(item)
                 hits.append(pattern["pattern_id"])
+        ranked_matches.append(set(hits))
         metrics = detector_metrics.setdefault(detector, {"alerts": 0, "matched_alerts": 0})
         metrics["alerts"] += 1
         metrics["matched_alerts"] += bool(hits)
@@ -164,7 +166,27 @@ def main() -> None:
     gt_findings = AnomalyDetector(gt_store).detect()
     gt_detected = [f for f in gt_findings if f["detector"] == "CROSS_CASE_SHARED_IDENTIFIER"]
 
+    top_k = {}
+    for k in (10, 20, 50):
+        top = ranked_matches[:k]
+        represented = set().union(*top)
+        top_k[k] = {
+            "alerts": len(top),
+            "matching_alerts": sum(bool(hits) for hits in top),
+            "patterns_recovered": len(represented),
+            "pattern_ids": sorted(represented),
+        }
+    first_rank = {
+        pattern["pattern_id"]: next(
+            (rank for rank, hits in enumerate(ranked_matches, start=1) if pattern["pattern_id"] in hits),
+            None,
+        )
+        for pattern in seeded
+    }
+
     print(json.dumps({
+        "top_k": top_k,
+        "first_matching_rank": first_rank,
         "total_anomalies": len(findings),
         "matched_alerts": matched_alerts,
         "all_alert_precision_against_planted_evidence": round(matched_alerts / len(findings), 4) if findings else None,

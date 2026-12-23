@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from bisect import bisect_right
 from collections import defaultdict, deque
 from datetime import timedelta, timezone
 from decimal import Decimal
@@ -133,6 +134,7 @@ def detect(calls, transfers, identifiers):
 
     outgoing = grouped(transfers, "source")
     incoming = grouped(transfers, "target")
+    transfer_times = {account: [row["time"] for row in rows] for account, rows in outgoing.items()}
     for account, rows in outgoing.items():
         small = [r for r in rows if Decimal("8000") <= r["amount"] < Decimal("10000")]
         for window in windows(small, DAY):
@@ -167,34 +169,38 @@ def detect(calls, transfers, identifiers):
                 )
                 break
 
-        # Find one chronological witness of length 2-5 per initiating account.
+        # Keep the best dated witness per origin so a short refund cannot hide a stronger ring.
         def find_cycle(path, seen, origin):
             last = path[-1]
-            for step in outgoing.get(last["target"], []):
-                if step["time"] <= last["time"]:
-                    continue
-                if step["time"] - path[0]["time"] > 2 * DAY:
-                    break
+            target = last["target"]
+            times = transfer_times.get(target, [])
+            begin = bisect_right(times, last["time"])
+            end = bisect_right(times, path[0]["time"] + 2 * DAY)
+            for step in outgoing.get(target, [])[begin:end]:
                 if step["target"] == origin:
-                    return [*path, step]
-                if len(path) < 4 and step["target"] not in seen:
-                    found = find_cycle([*path, step], seen | {step["target"]}, origin)
-                    if found:
-                        return found
-            return None
+                    yield [*path, step]
+                elif len(path) < 4 and step["target"] not in seen:
+                    yield from find_cycle([*path, step], seen | {step["target"]}, origin)
 
-        for first in rows:
-            if first["target"] != account:
-                cycle = find_cycle([first], {account, first["target"]}, account)
-                if cycle:
-                    emit(
-                        "circular_flow",
-                        account,
-                        cycle,
-                        f"{len(cycle)} chronological transfers return to the originating account within 48 hours.",
-                        "HIGH",
-                    )
-                    break
+        def cycle_strength(cycle):
+            amounts = [transfer["amount"] for transfer in cycle]
+            duration = cycle[-1]["time"] - cycle[0]["time"]
+            return (min(amounts) >= Decimal("0.75") * max(amounts), len(cycle), min(amounts), -duration)
+
+        cycle = max(
+            (cycle for first in rows if first["target"] != account
+             for cycle in find_cycle([first], {account, first["target"]}, account)),
+            key=cycle_strength,
+            default=None,
+        )
+        if cycle:
+            emit(
+                "circular_flow",
+                account,
+                cycle,
+                f"{len(cycle)} chronological transfers return to the originating account within 48 hours.",
+                "HIGH",
+            )
 
     # Case incidence graph: a bridge must disconnect its cases when removed.
     by_key = defaultdict(dict)

@@ -38,8 +38,8 @@ In **crime-lens-ai → Settings → Environment Variables**, add these Productio
 
 | Key | Value |
 | --- | --- |
-| `VITE_API_BASE_URL` | Copy the verified public Case API HTTPS origin from Render, with no path. The repository fallback uses `https://crimelens-api.onrender.com`. If Render assigns a different hostname, replace the fallback and rewrites with the assigned value. |
-| `VITE_ENABLE_DEMO_ACCOUNTS` | `true` |
+| `VITE_API_BASE_URL` | Copy the verified public Case API HTTPS origin from Render, with no path. The repository fallback uses `https://crimelens-api-xdye.onrender.com`. If Render assigns a different hostname, replace the fallback and rewrites with the assigned value. |
+| `VITE_ENABLE_DEMO_ACCOUNTS` | Leave unset to use the normal sign-in form. |
 
 ## Load and verify the synthetic demo
 

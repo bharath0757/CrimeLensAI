@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { fetchRenderApi } from "./render-wakeup";
 
-const origin = "https://crimelens-api.onrender.com";
+const origin = "https://crimelens-api-xdye.onrender.com";
 
 afterEach(() => {
   vi.useRealTimers();

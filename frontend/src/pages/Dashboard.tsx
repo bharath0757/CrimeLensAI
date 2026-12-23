@@ -139,7 +139,7 @@ function AnomalyAlertsPanel() {
       <div>
         <h2 className="text-lg font-semibold">Suspicious pattern &amp; anomaly alerts</h2>
         <p className="mt-1 text-sm text-surface-600 dark:text-surface-300">
-          Rule-based CDR, transaction, cross-entity, and spatio-temporal signals (secondary Isolation Forest outlier score when available).
+          New alerts with the strongest evidence appear first. The outlier score is shown separately when available.
         </p>
       </div>
       <button className={button} disabled={anomalies.loading} onClick={() => void anomalies.refresh()}>Refresh anomalies</button>

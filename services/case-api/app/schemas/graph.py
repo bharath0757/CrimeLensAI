@@ -208,6 +208,7 @@ class AnomalyAlert(BaseModel):
     severity: str
     confidence: float = Field(ge=0.0, le=1.0)
     ml_outlier_score: float | None = None
+    review_priority: float | None = Field(default=None, ge=0)
     title: str
     reason: str
     case_ids: list[str] = Field(default_factory=list)

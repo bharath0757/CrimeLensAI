@@ -16,7 +16,7 @@
 
 Use the investigator to create a case, upload a [synthetic FIR fixture](data/demo/firs), process the document, inspect linked cases, and export the evidence report. The analyst can review the assigned demo cases. Use synthetic records only.
 
-Screenshots from the locally verified demo with synthetic FIRs.
+Screenshots using synthetic cases from the live demo backend. The linkage view shows shared phone and payment identifiers. Network Analysis shows the selected FIR's extracted entities.
 
 | Non-admin sign-in | Linked cases | Network Analysis |
 | --- | --- | --- |

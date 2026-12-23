@@ -41,6 +41,7 @@ export function CaseLinkage() {
   const [linkageData, setLinkageData] = useState<LinkedCase[]>([]);
   const [linkageStatus, setLinkageStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
   const [searchQuery, setSearchQuery] = useState("");
+  const [linkageAttempt, setLinkageAttempt] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<any>(null);
@@ -74,25 +75,6 @@ export function CaseLinkage() {
     return () => { active = false; };
   }, [requestedCaseId]);
 
-  // Handle Resize for ForceGraph
-  useEffect(() => {
-    const handleResize = () => {
-      if (containerRef.current) {
-        setDimensions({
-          width: containerRef.current.offsetWidth,
-          height: Math.max(containerRef.current.offsetHeight, 300)
-        });
-      }
-    };
-    handleResize();
-    const timeout = setTimeout(handleResize, 100);
-    window.addEventListener("resize", handleResize);
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      clearTimeout(timeout);
-    };
-  }, [selectedCaseId]);
-
   const filteredCases = useMemo(() => {
     if (!searchQuery.trim()) return cases;
     const lowerQ = searchQuery.toLowerCase();
@@ -104,30 +86,36 @@ export function CaseLinkage() {
   }, [cases, searchQuery]);
 
   useEffect(() => {
-    let active = true;
     if (!selectedCaseId) {
       setLinkageData([]);
       setLinkageStatus("idle");
       return;
     }
-    
-    const fetchLinkage = async () => {
-      setLinkageStatus("loading");
-      setLinkageData([]);
-      try {
-        const res = await api.graph.getCaseLinkage(selectedCaseId);
-        if (!active) return;
-        setLinkageData(res.linked_cases || []);
+
+    const controller = new AbortController();
+    const deadline = window.setTimeout(() => {
+      controller.abort();
+      setLinkageStatus("error");
+    }, 90_000);
+
+    setLinkageStatus("loading");
+    setLinkageData([]);
+    void api.graph.getCaseLinkage(selectedCaseId, controller.signal)
+      .then(result => {
+        if (controller.signal.aborted) return;
+        setLinkageData(result.linked_cases || []);
         setLinkageStatus("success");
-      } catch (err) {
-        if (!active) return;
-        console.error("Failed to fetch linkage", err);
-        setLinkageStatus("error");
-      }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLinkageStatus("error");
+      })
+      .finally(() => window.clearTimeout(deadline));
+
+    return () => {
+      controller.abort();
+      window.clearTimeout(deadline);
     };
-    fetchLinkage();
-    return () => { active = false; };
-  }, [selectedCaseId]);
+  }, [selectedCaseId, linkageAttempt]);
 
   const selectedCase = useMemo(() => {
     if (!selectedCaseId) return null;
@@ -149,6 +137,20 @@ export function CaseLinkage() {
       }));
     });
   }, [selectedCase, cases, linkageData]);
+
+  const hasRelationships = relationships.length > 0;
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!hasRelationships || !container) return;
+    const measure = () => {
+      const { clientWidth: width, clientHeight: height } = container;
+      setDimensions({ width, height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [hasRelationships]);
 
   const graphData = useMemo(() => {
     if (!selectedCase) return { nodes: [], links: [] };
@@ -357,13 +359,16 @@ export function CaseLinkage() {
                 <h2 className="text-lg font-semibold text-surface-900 dark:text-white mb-4 transition-colors">Related Cases</h2>
                 
                 {linkageStatus === "loading" ? (
-                  <div className="py-6 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400">
-                    <p className="text-2xl mb-2 animate-spin">ðŸ•¸ï¸ </p>
-                    <p className="font-medium">Loading linkages...</p>
+                  <div role="status" className="py-6 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400">
+                    <span aria-hidden="true" className="mb-2 h-6 w-6 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
+                    <p className="font-medium">Loading linkages…</p>
                   </div>
                 ) : linkageStatus === "error" ? (
-                  <div className="py-6 flex flex-col items-center justify-center text-danger-500">
-                    <p className="font-medium">Failed to load case linkages.</p>
+                  <div className="py-6 flex flex-col items-center justify-center gap-2 text-danger-500">
+                    <p role="alert" className="font-medium">Failed to load case linkages.</p>
+                    <button type="button" className="rounded px-3 py-2 font-medium underline" onClick={() => setLinkageAttempt(attempt => attempt + 1)}>
+                      Retry linkages
+                    </button>
                   </div>
                 ) : relationships.length === 0 ? (
                   <div className="py-6 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400">
@@ -412,7 +417,7 @@ export function CaseLinkage() {
                       Reset View
                     </button>
                   </div>
-                  <div ref={containerRef} className="flex-1 border border-surface-200 dark:border-surface-800 rounded-lg overflow-hidden bg-white dark:bg-surface-950 relative transition-colors w-full shadow-inner">
+                  <div ref={containerRef} className="flex-1 min-h-[360px] border border-surface-200 dark:border-surface-800 rounded-lg overflow-hidden bg-white dark:bg-surface-950 relative transition-colors w-full shadow-inner">
                     {dimensions.width > 0 && dimensions.height > 0 && (
                       <ForceGraph2D
                         ref={graphRef}

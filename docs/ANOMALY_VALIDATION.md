@@ -28,10 +28,10 @@ Replay all 20,000 calls and 20,000 transfers together. A match requires the dete
 |---|---|---:|
 | PAT-LAUNDER-001 | rapid_pass_through | 3 |
 | PAT-MULE-001 | No receiving-funnel rule | — |
-| PAT-CIRCULAR-001 | circular_flow | 0 |
+| PAT-CIRCULAR-001 | circular_flow | 1 |
 | PAT-PHONE-001 | repeated_co_location | 1 |
 
-Planted-evidence precision for the three scored detectors was **0.93%** (4 matches / 429 alerts). The replay emitted 929 total alerts.
+Planted-evidence precision for the three scored detectors was **1.17%** (5 matches / 429 alerts). The replay emitted 929 total alerts.
 
 ## Legacy CASE pairs
 
