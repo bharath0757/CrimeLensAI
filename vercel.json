@@ -7,11 +7,11 @@
   "rewrites": [
     {
       "source": "/health",
-      "destination": "https://crimelensai-lmsi.onrender.com/health"
+      "destination": "https://crimelens-api.onrender.com/health"
     },
     {
       "source": "/api/:path*",
-      "destination": "https://crimelensai-lmsi.onrender.com/api/:path*"
+      "destination": "https://crimelens-api.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",

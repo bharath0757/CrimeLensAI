@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     VERSION: str = "0.1.0"
     API_V1_STR: str = "/api/v1"
     DEBUG: bool = False
+    PUBLIC_DEMO: bool = False
     ENVIRONMENT: Literal["development", "test", "production"] = "development"
 
     # Security & Auth Configuration

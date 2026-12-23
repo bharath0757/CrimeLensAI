@@ -41,3 +41,47 @@ The application checks uploaded bytes against an immutable database digest and r
 - Measure OCR and extraction quality on authorized, sanitized official documents before making accuracy claims. See [FIR evaluation](../../docs/development/fir-evaluation.md).
 
 References: [ECS and EFS](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/efs-volumes.html), [Fargate task definition](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definition_parameters.html), [S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock-configure.html).
+
+## Proposed AWS architecture
+
+```mermaid
+flowchart LR
+    browser["Officer browser"] -->|"HTTPS · ACM certificate"| alb
+    subgraph vpc["AWS VPC"]
+        subgraph public["Public subnets"]
+            alb["Application Load Balancer"]
+        end
+        subgraph private["Private subnets"]
+            subgraph ecs["ECS Fargate"]
+                web["Web frontend"]
+                api["Case API · Tesseract OCR"]
+                extraction["Entity extraction"]
+                graph["Graph service"]
+                ledger["Audit ledger"]
+                ingestion["Ingestion"]
+                migrate["One-off migration task"]
+            end
+            db[("RDS PostgreSQL 16")]
+            efs[("EFS evidence uploads")]
+        end
+        alb -->|"/api/v1/*"| api
+        alb -->|"Application routes"| web
+        api --> extraction
+        api --> graph
+        api --> ledger
+        api --> ingestion
+        ingestion --> api
+        api --> db
+        ledger --> db
+        migrate --> db
+        api --> efs
+    end
+    graph -->|"TLS"| neo4j[("Managed Neo4j")]
+    ecr["Amazon ECR"] -->|"Container images"| ecs
+    secrets["AWS Secrets Manager"] -->|"Task secrets"| ecs
+    ecs -->|"Container logs"| logs["Amazon CloudWatch"]
+    efs -.->|"Separate archive process"| s3[("Optional S3 Object Lock archive")]
+```
+
+This is the proposed staging topology described above. The CloudFormation
+template in this directory covers the optional archive bucket.

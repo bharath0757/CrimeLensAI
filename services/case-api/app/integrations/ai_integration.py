@@ -20,7 +20,7 @@ from app.repositories.registry import (
 )
 from app.schemas.document import DocumentProcessingStatusResponse, ProcessingStatus
 from app.schemas.entity import EntityCreate, EntityType, EntityUpdate
-from app.services.document_text import DocumentText, DocumentTextError, PageSource, read_document
+from app.services.document_text import DocumentText, DocumentTextError, PageSource, decode_document, read_document
 
 logger = logging.getLogger(__name__)
 _TYPE_MAP = {"PHONE": "PHONE_NUMBER", "ORG": "ORGANIZATION"}
@@ -132,7 +132,13 @@ class IntegratedAIService(AIServiceInterface):
             return False
         await self._doc_repo.update_status(document_id, ProcessingStatus.PROCESSING)
         try:
-            source = await asyncio.to_thread(read_document, file_path, document.content_sha256)
+            if file_path:
+                source = await asyncio.to_thread(read_document, file_path, document.content_sha256)
+            else:
+                raw = await self._doc_repo.get_original(document_id)
+                if raw is None:
+                    raise DocumentTextError("Original document bytes are unavailable.")
+                source = await asyncio.to_thread(decode_document, raw, f".{document.file_type}", document.content_sha256)
             result = (await self.extract_text(source.text, case_id)).with_document_source(source)
             grouped: dict[tuple[EntityType, str], list[ExtractionMention]] = {}
             for mention in result.entities:

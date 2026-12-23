@@ -6,6 +6,7 @@
 \ir migrations/004_multisource_ingestion.sql
 \ir migrations/005_anomaly_alerts.sql
 \ir migrations/004_document_integrity.sql
+\ir migrations/006_document_originals.sql
 \if :{?seed_synthetic}
 \else
 \set seed_synthetic false

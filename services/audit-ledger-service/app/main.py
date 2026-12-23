@@ -3,12 +3,12 @@
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from app.api.routes import router
+from app.api.routes import require_service, router
 from app.config import Settings
 from app.models import HealthResponse
 from app.store import ChainCorrupted, EventConflict, LedgerStore
@@ -38,6 +38,15 @@ def create_app(configuration: Settings | None = None) -> FastAPI:
         openapi_url="/api/v1/openapi.json", docs_url="/docs", redoc_url=None,
         description="Internal hash-chain audit API. Save checkpoints independently for stronger tamper evidence.",
     )
+    @application.middleware("http")
+    async def authenticate_service(request: Request, call_next):
+        if request.url.path not in {"/health", "/api/v1/health"}:
+            try:
+                require_service(request, request.headers.get("X-Service-Token"))
+            except HTTPException as exc:
+                return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        return await call_next(request)
+
     application.include_router(router)
 
     @application.exception_handler(EventConflict)

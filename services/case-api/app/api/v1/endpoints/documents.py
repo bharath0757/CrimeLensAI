@@ -70,12 +70,12 @@ async def upload_document(
             detail=f"File size exceeds maximum limit of {settings.MAX_FILE_SIZE_BYTES / (1024 * 1024):.0f}MB.",
         )
 
-    # Ensure uploads directory exists
-    os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
     saved_filename = f"{uuid.uuid4().hex}.{file_ext}"
-    saved_filepath = os.path.join(settings.UPLOAD_DIR, saved_filename)
-
-    await asyncio.to_thread(Path(saved_filepath).write_bytes, file_content)
+    saved_filepath = ""
+    if not (settings.PUBLIC_DEMO and settings.DATA_BACKEND == "postgres"):
+        os.makedirs(settings.UPLOAD_DIR, exist_ok=True)
+        saved_filepath = os.path.join(settings.UPLOAD_DIR, saved_filename)
+        await asyncio.to_thread(Path(saved_filepath).write_bytes, file_content)
 
     try:
         document = await doc_repo.create(
@@ -87,10 +87,12 @@ async def upload_document(
             file_path=saved_filepath,
             uploaded_by=current_user.email,
             content_sha256=hashlib.sha256(file_content).hexdigest(),
+            original_bytes=file_content if not saved_filepath else None,
         )
     except Exception:
-        with suppress(OSError):
-            await asyncio.to_thread(Path(saved_filepath).unlink)
+        if saved_filepath:
+            with suppress(OSError):
+                await asyncio.to_thread(Path(saved_filepath).unlink)
         raise
 
     await case_repo.update_counts(case_id, doc_delta=1)
@@ -137,9 +139,14 @@ async def verify_document_integrity(
         raise HTTPException(status_code=404, detail="Document not found.")
     await require_case_access(document.case_id, current_user, case_repo)
     result = "unavailable"
-    if document.content_sha256 and document.file_path:
+    if document.content_sha256:
         try:
-            raw, _ = await asyncio.to_thread(read_original, document.file_path)
+            if document.file_path:
+                raw, _ = await asyncio.to_thread(read_original, document.file_path)
+            else:
+                raw = await doc_repo.get_original(document_id)
+                if raw is None:
+                    raise DocumentTextError("Original document bytes are unavailable.")
         except (OSError, DocumentTextError):
             result = "unreadable"
         else:

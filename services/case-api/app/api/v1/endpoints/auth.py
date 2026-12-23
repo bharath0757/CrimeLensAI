@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import get_current_user, get_user_repository, require_roles
+from app.core.config import settings
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.repositories.user_repo import UserRepositoryInterface
 from app.schemas.auth import LoginRequest, RegisterRequest
@@ -30,7 +31,7 @@ async def authenticate(email: str, password: str, user_repo: UserRepositoryInter
     user = await user_repo.get_by_email(email)
     password_hash = await user_repo.get_password_hash(email) if user else None
     valid = await asyncio.to_thread(verify_password, password, password_hash or DUMMY_PASSWORD_HASH)
-    if not valid or not user or not user.is_active:
+    if not valid or not user or not user.is_active or (settings.PUBLIC_DEMO and user.role == UserRole.ADMIN):
         raise HTTPException(status_code=401, detail="Incorrect email or password.", headers={"WWW-Authenticate": "Bearer"})
     access_token = create_access_token(subject=user.id, extra_claims={"role": user.role, "email": user.email})
     return Token(access_token=access_token, token_type="bearer", user=user)

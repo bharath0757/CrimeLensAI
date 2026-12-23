@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { AuthProvider } from "../contexts/AuthContext";
 import { Login } from "./Login";
 
-test("displays clickable demo credentials on login page and fills inputs", () => {
+test("displays clickable non-admin demo credentials on login page and fills inputs", () => {
   render(
     <AuthProvider>
       <MemoryRouter>
@@ -14,8 +14,8 @@ test("displays clickable demo credentials on login page and fills inputs", () =>
   );
 
   expect(screen.getByText(/Demo Credentials \(Click to Fill\)/i)).toBeVisible();
-  expect(screen.getByText("admin@crimelens.ai")).toBeVisible();
-  expect(screen.getByText("AdminSecret123!")).toBeVisible();
+  expect(screen.queryByText("admin@crimelens.ai")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /^Admin/i })).not.toBeInTheDocument();
   expect(screen.getByText("investigator@crimelens.ai")).toBeVisible();
   expect(screen.getByText("Investigator123!")).toBeVisible();
   expect(screen.getByText("analyst@crimelens.ai")).toBeVisible();

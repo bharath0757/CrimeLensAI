@@ -2,12 +2,11 @@
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from app.api.routes import graph_service
 from app.models.schemas import EntityUpsertRequest, RelationshipCreateRequest
-from app.security import require_service_token
 
 
 class EntityOperation(BaseModel):
@@ -28,7 +27,7 @@ class BatchReceipt(BaseModel):
     processed: int
 
 
-router = APIRouter(prefix="/api/v1", dependencies=[Depends(require_service_token)])
+router = APIRouter(prefix="/api/v1")
 
 
 @router.post("/batches", response_model=BatchReceipt)

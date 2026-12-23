@@ -111,6 +111,7 @@ class IntegratedGraphService(GraphServiceInterface):
         self._rel_repo = rel_repo
         configured = base_url or settings.GRAPH_SERVICE_URL
         self._base_url = configured.rstrip("/") + "/api/v1"
+        self._timeout = 75.0 if httpx.URL(configured).host.endswith(".onrender.com") else 8.0
 
     async def _request(
         self,
@@ -121,7 +122,7 @@ class IntegratedGraphService(GraphServiceInterface):
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any] | None:
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
                 response = await client.request(
                     method,
                     f"{self._base_url}{path}",

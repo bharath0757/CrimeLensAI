@@ -80,7 +80,7 @@ async def get_current_user(
         ) from exc
 
     user = await user_repo.get_by_id(user_id)
-    if not user or not user.is_active:
+    if not user or not user.is_active or (settings.PUBLIC_DEMO and user.role == UserRole.ADMIN):
         raise HTTPException(status_code=401, detail="Authentication session is no longer valid", headers={"WWW-Authenticate": "Bearer"})
     
     audit_actor.set(user.id)

@@ -1,3 +1,4 @@
+import os
 import uuid
 from abc import ABC, abstractmethod
 from datetime import UTC, datetime
@@ -46,18 +47,19 @@ class InMemoryUserRepository(UserRepositoryInterface):
         self._seed_default_users()
 
     def _seed_default_users(self):
-        # Admin User
+        # Preserve the owner identity used by local fixtures without a default login.
+        admin_password = os.getenv("BOOTSTRAP_ADMIN_PASSWORD", "")
         admin_id = "user-admin-001"
         admin_email = "admin@crimelens.ai"
         self._users[admin_id] = {
             "id": admin_id,
             "email": admin_email,
-            "password_hash": get_password_hash("AdminSecret123!"),
+            "password_hash": get_password_hash(admin_password) if admin_password else "!",
             "full_name": "Chief Investigator Admin",
             "role": UserRole.ADMIN,
             "badge_number": "BADGE-001",
             "agency": "CrimeLens AI HQ",
-            "is_active": True,
+            "is_active": bool(admin_password),
             "created_at": datetime.now(UTC),
             "updated_at": datetime.now(UTC),
         }

@@ -4,7 +4,6 @@ import hmac
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.security import APIKeyHeader
 
 from app.models import (
     SENSITIVE_FIELDS,
@@ -19,10 +18,8 @@ from app.models import (
 )
 from app.store import LedgerStore
 
-service_key = APIKeyHeader(name="X-Service-Token", auto_error=False)
 
-
-def require_service(request: Request, x_service_token: Annotated[str | None, Depends(service_key)]) -> None:
+def require_service(request: Request, x_service_token: str | None) -> None:
     expected = request.app.state.settings.SERVICE_AUTH_TOKEN
     if not expected or not x_service_token or not hmac.compare_digest(expected.encode(), x_service_token.encode()):
         raise HTTPException(status_code=401, detail="Invalid service credentials")
@@ -34,7 +31,7 @@ def get_store(request: Request) -> LedgerStore:
 
 Store = Annotated[LedgerStore, Depends(get_store)]
 CaseFilter = Annotated[list[str] | None, Query(max_length=1000)]
-router = APIRouter(prefix="/api/v1", tags=["Ledger"], dependencies=[Depends(require_service)])
+router = APIRouter(prefix="/api/v1", tags=["Ledger"])
 
 
 @router.post("/ledger/record", response_model=AppendResponse, status_code=201)

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from starlette.concurrency import run_in_threadpool
 
 from app.core.nlp import loaded_model_name
@@ -20,11 +20,10 @@ from app.models.schemas import (
     ResolutionRequest,
     ResolutionResponse,
 )
-from app.security import require_service_token
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/api/v1", tags=["Extraction"], dependencies=[Depends(require_service_token)])
+router = APIRouter(prefix="/api/v1", tags=["Extraction"])
 
 
 def _model_metadata(text: str) -> dict:

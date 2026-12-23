@@ -333,7 +333,7 @@ class PostgresDocumentRepository(DocumentRepositoryInterface):
 
     async def create(
         self, case_id, filename, original_filename, file_type, file_size_bytes,
-        file_path, uploaded_by, content_sha256=None,
+        file_path, uploaded_by, content_sha256=None, original_bytes=None,
     ):
         def operation():
             now = datetime.now(UTC)
@@ -360,7 +360,21 @@ class PostgresDocumentRepository(DocumentRepositoryInterface):
                     ),
                     params,
                 ).mappings().one()
+                if original_bytes is not None:
+                    connection.execute(
+                        text("INSERT INTO document_originals(document_id,content) VALUES (:id,:content)"),
+                        {"id": params["id"], "content": original_bytes},
+                    )
                 return self._response(row)
+        return await _run(operation)
+
+    async def get_original(self, doc_id: str) -> bytes | None:
+        def operation():
+            with get_engine().connect() as connection:
+                raw = connection.execute(
+                    text("SELECT content FROM document_originals WHERE document_id=:id"), {"id": doc_id},
+                ).scalar_one_or_none()
+                return bytes(raw) if raw is not None else None
         return await _run(operation)
 
     async def update_status(self, doc_id: str, status: ProcessingStatus, error_message: str | None = None):
