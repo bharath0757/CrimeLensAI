@@ -16,6 +16,12 @@
 
 Use the investigator to create a case, upload a [synthetic FIR fixture](data/demo/firs), process the document, inspect linked cases, and export the evidence report. The analyst can review the assigned demo cases. Use synthetic records only.
 
+Screenshots from the locally verified demo with synthetic FIRs.
+
+| Non-admin sign-in | Linked cases | Network Analysis |
+| --- | --- | --- |
+| ![CrimeLensAI sign-in with the investigator and analyst demo accounts](docs/screenshots/demo-login.jpg) | ![Case Linkage showing shared phone and payment evidence](docs/screenshots/demo-linkage.jpg) | ![Investigator network graph showing entities from a synthetic FIR](docs/screenshots/demo-graph.jpg) |
+
 ## Why This Exists
 Every day, FIRs are filed across thousands of police stations in India - each recorded in isolation. CrimeLensAI breaks this fragmentation by ingesting case data, extracting entities (people, phone numbers, vehicles, UPI IDs, locations) using NLP, linking them across cases in a graph database, and surfacing hidden connections. Every relationship is backed by a tamper-evident, hash-chained audit record traceable to its exact source.
 
