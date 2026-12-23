@@ -316,7 +316,12 @@ class AnomalyService:
             items = await self._map_and_mask(fallback, case_ids, scope_case_id=case_id)
 
         sev_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-        items.sort(key=lambda a: (a.status != "NEW", sev_rank.get(a.severity, 4), -a.confidence, a.id))
+        items.sort(key=lambda a: (
+            a.status != "NEW",
+            -(a.review_priority if a.review_priority is not None else a.confidence),
+            sev_rank.get(a.severity, 4),
+            a.id,
+        ))
         return items[:limit]
 
     async def acknowledge(self, anomaly_id: str, user: UserResponse) -> AnomalyAlert:

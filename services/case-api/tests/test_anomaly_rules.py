@@ -55,3 +55,13 @@ def test_labelled_rule(rule):
     assert found and all(f["evidence_refs"] and f["entity_ids"] and f["disposition"] == DISPOSITION for f in found)
     assert all(f["detector"] != rule for f in detect(*negative))
     assert detect(*positive) == detect(*positive)
+
+
+def test_larger_coherent_cycle_beats_a_shorter_refund():
+    transfers = [event(0, 0, "A", "B", 40000), event(1, 1, "B", "A", 40000)]
+    transfers.extend(
+        event(index + 2, 10 + 9 * index, source, target, 78300 - index * 1450)
+        for index, (source, target) in enumerate(zip("ABCDE", "BCDEA", strict=True))
+    )
+    cycles = [item for item in detect([], transfers, []) if item["detector"] == "circular_flow"]
+    assert any(item["evidence_refs"] == [f"F/record-{index}" for index in range(2, 7)] for item in cycles)

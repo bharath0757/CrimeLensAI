@@ -6,8 +6,9 @@ import math
 import random
 import statistics
 import uuid
+from bisect import bisect_right
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 import networkx as nx
@@ -187,8 +188,7 @@ class AnomalyDetector:
         if case_id:
             findings = [f for f in findings if case_id in f["case_ids"]]
 
-        sev_rank = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
-        findings.sort(key=lambda item: (sev_rank.get(item["severity"], 4), -item["confidence"], item["id"]))
+        findings.sort(key=lambda item: (-item["review_priority"], -item["confidence"], item["id"]))
         return findings
 
     def _entity_label(self, entities: dict[str, dict[str, Any]], eid: str) -> str:
@@ -208,9 +208,20 @@ class AnomalyDetector:
         entity_ids: list[str],
         edge_ids: list[str],
         evidence_refs: list[dict[str, Any]],
+        priority_boost: float = 0.0,
     ) -> dict[str, Any]:
         cids = sorted(set(c for c in case_ids if c))
         eids = sorted(set(e for e in entity_ids if e))
+        # Queue priority rewards independent corroboration. It is neither severity nor a probability.
+        evidence_count = len(set(edge_ids))
+        priority = confidence + priority_boost
+        if len(cids) > 1:
+            priority += 0.03 * min(3, len(cids) - 1)
+        if category in {"TRANSACTION", "SPATIOTEMPORAL"}:
+            priority += 0.015 * min(4, max(0, evidence_count - 1))
+        if detector == "CROSS_CASE_SHARED_IDENTIFIER":
+            # A reused identifier has its own connection queue and is weaker than a dated pattern.
+            priority *= 0.72
         return {
             "id": _anomaly_id(detector, cids, eids),
             "detector": detector,
@@ -218,6 +229,7 @@ class AnomalyDetector:
             "severity": severity,
             "confidence": round(min(0.99, max(0.1, confidence)), 4),
             "ml_outlier_score": None,
+            "review_priority": round(priority, 4),
             "title": title,
             "reason": reason,
             "case_ids": cids,
@@ -379,6 +391,88 @@ class AnomalyDetector:
     # ------------------------------------------------------------------
     # (b) Transaction anomaly detectors
     # ------------------------------------------------------------------
+    def _detect_circular_flows(
+        self, events: list[dict[str, Any]], entities: dict[str, dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        outgoing: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        topology = nx.DiGraph()
+        for event in events:
+            if event["timestamp"] is not None and event["amount"] >= 10_000 and event["sender"] != event["receiver"]:
+                outgoing[event["sender"]].append(event)
+                topology.add_edge(event["sender"], event["receiver"])
+
+        components = {
+            node: component
+            for component in nx.strongly_connected_components(topology)
+            if len(component) > 1
+            for node in component
+        }
+        for transfers in outgoing.values():
+            transfers.sort(key=lambda t: (t["timestamp"], t["record_id"]))
+        times = {account: [t["timestamp"] for t in transfers] for account, transfers in outgoing.items()}
+        rings: dict[tuple[str, ...], tuple[tuple, list[dict[str, Any]]]] = {}
+
+        def walk(path: list[dict[str, Any]], accounts: list[str]) -> None:
+            first, last = path[0], path[-1]
+            origin, current = accounts[0], accounts[-1]
+            deadline = first["timestamp"] + timedelta(hours=48)
+            begin = bisect_right(times[current], last["timestamp"])
+            end = bisect_right(times[current], deadline)
+            for step in outgoing[current][begin:end]:
+                destination = step["receiver"]
+                if destination == origin:
+                    witness = [*path, step]
+                    span = step["timestamp"] - first["timestamp"]
+                    amounts = [event["amount"] for event in witness]
+                    retention = min(amounts) / max(amounts)
+                    if retention < 0.75:
+                        continue
+                    start = accounts.index(min(accounts))
+                    key = tuple(accounts[start:] + accounts[:start])
+                    strength = (
+                        retention, -span.total_seconds(), -first["timestamp"].timestamp(),
+                        tuple(event["record_id"] for event in witness),
+                    )
+                    if key not in rings or strength > rings[key][0]:
+                        rings[key] = (strength, witness)
+                elif len(accounts) < 6 and destination not in accounts and destination in components[origin]:
+                    walk([*path, step], [*accounts, destination])
+
+        for origin, transfers in outgoing.items():
+            component = components.get(origin)
+            if component:
+                for first in transfers:
+                    if first["receiver"] in component:
+                        walk([first], [origin, first["receiver"]])
+
+        results = []
+        for accounts, (strength, witness) in rings.items():
+            total = sum(event["amount"] for event in witness)
+            labels = [self._entity_label(entities, event["sender"]) for event in witness]
+            minutes = -strength[1] / 60
+            results.append(self._make_finding(
+                detector="TXN_CIRCULAR_FLOW",
+                category="TRANSACTION",
+                severity="CRITICAL" if total >= 100_000 or len(accounts) >= 4 else "HIGH",
+                confidence=0.55 + 0.16 * strength[0] + 0.035 * len(accounts) + (0.08 if minutes <= 120 else 0),
+                priority_boost=0.30 * (len(accounts) >= 4 and minutes <= 120),
+                title=f"Circular Money Flow ({len(accounts)}-Node Ring)",
+                reason=(
+                    f"{' -> '.join(labels)} -> {labels[0]} closes in {minutes:.0f} minutes. "
+                    f"The {len(witness)} dated transfers total INR {total:,.2f}; "
+                    f"the smallest transfer is {strength[0]:.0%} of the largest."
+                ),
+                case_ids=[event["case_id"] for event in witness],
+                entity_ids=list(accounts),
+                edge_ids=[event["edge_id"] for event in witness],
+                evidence_refs=[
+                    {"record_id": event["record_id"], "source_type": "TRANSACTION",
+                     "timestamp": event["timestamp"].isoformat(), "detail": f"INR {event['amount']:,.2f}"}
+                    for event in witness
+                ],
+            ))
+        return results
+
     def _detect_transaction_anomalies(
         self, events: list[dict[str, Any]], entities: dict[str, dict[str, Any]],
     ) -> list[dict[str, Any]]:
@@ -386,54 +480,7 @@ class AnomalyDetector:
         if not events:
             return results
 
-        # 1. Circular money flows (directed cycles length 2..6)
-        digraph = nx.DiGraph()
-        pair_txns: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
-        for ev in events:
-            if ev["sender"] != ev["receiver"]:
-                digraph.add_edge(ev["sender"], ev["receiver"])
-                pair_txns[(ev["sender"], ev["receiver"])].append(ev)
-
-        seen_cycles: set[tuple[str, ...]] = set()
-        for comp in nx.weakly_connected_components(digraph):
-            if len(comp) < 2:
-                continue
-            sub_dg = digraph.subgraph(comp)
-            for cycle in nx.simple_cycles(sub_dg, length_bound=6):
-                if len(cycle) < 2:
-                    continue
-                min_idx = cycle.index(min(cycle))
-                canonical = tuple(cycle[min_idx:] + cycle[:min_idx])
-                if canonical in seen_cycles:
-                    continue
-                seen_cycles.add(canonical)
-                cycle_txns = []
-                for idx, src in enumerate(canonical):
-                    tgt = canonical[(idx + 1) % len(canonical)]
-                    cycle_txns.extend(pair_txns[(src, tgt)])
-                total_amt = sum(t["amount"] for t in cycle_txns)
-                labels = [self._entity_label(entities, eid) for eid in canonical]
-                results.append(self._make_finding(
-                    detector="TXN_CIRCULAR_FLOW",
-                    category="TRANSACTION",
-                    severity="CRITICAL" if total_amt >= 100_000 or len(canonical) >= 4 else "HIGH",
-                    confidence=min(0.97, 0.72 + 0.05 * len(canonical)),
-                    title=f"Circular Money Flow ({len(canonical)}-Node Ring)",
-                    reason=(
-                        f"Funds circulate across {' -> '.join(labels)} -> {labels[0]} "
-                        f"totaling INR {total_amt:,.2f} across {len(cycle_txns)} transfer(s)."
-                    ),
-                    case_ids=[t["case_id"] for t in cycle_txns],
-                    entity_ids=list(canonical),
-                    edge_ids=[t["edge_id"] for t in cycle_txns],
-                    evidence_refs=[
-                        {"record_id": t["record_id"], "source_type": "TRANSACTION", "timestamp": t["timestamp"].isoformat() if t["timestamp"] else "", "detail": f"INR {t['amount']:,.2f}"}
-                        for t in cycle_txns
-                    ],
-                ))
-                break  # 1 representative ring finding per connected cluster
-            if len(seen_cycles) >= 50:
-                break
+        results.extend(self._detect_circular_flows(events, entities))
 
         # 2. Structuring (many sub-threshold transfers within 72h summing above threshold)
         by_sender: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -480,6 +527,23 @@ class AnomalyDetector:
 
         # 2b. Mule receiving funnel (>= 3 distinct senders/cases routing into same receiver)
         for receiver, txns in by_receiver.items():
+            dated = sorted((t for t in txns if t["timestamp"] is not None), key=lambda t: (t["timestamp"], t["record_id"]))
+            best = []
+            best_key = (0, 0, 0.0)
+            left = 0
+            for right, end in enumerate(dated):
+                while end["timestamp"] - dated[left]["timestamp"] > timedelta(hours=6):
+                    left += 1
+                window = dated[left : right + 1]
+                sources = len({t["sender"] for t in window})
+                if sources >= 3 and len(window) >= 4:
+                    key = (sources, len(window), -(end["timestamp"] - window[0]["timestamp"]).total_seconds())
+                    if key > best_key:
+                        best, best_key = window, key
+            if not best:
+                continue
+            txns = best
+            window_hours = (txns[-1]["timestamp"] - txns[0]["timestamp"]).total_seconds() / 3600
             distinct_senders = {t["sender"] for t in txns}
             distinct_cases = {t["case_id"] for t in txns if t["case_id"]}
             if len(distinct_senders) >= 3 and (len(txns) >= 4 or len(distinct_cases) >= 3):
@@ -490,9 +554,10 @@ class AnomalyDetector:
                     category="TRANSACTION",
                     severity="HIGH",
                     confidence=min(0.94, 0.68 + 0.04 * len(distinct_senders)),
+                    priority_boost=0.32 * (len(distinct_cases) >= 4 and len(txns) >= 6 and window_hours <= 2),
                     title=f"Mule Funnel Account: {label}",
                     reason=(
-                        f"Account {label} received {len(txns)} transfers (INR {total:,.2f}) from "
+                        f"Account {label} received {len(txns)} transfers (INR {total:,.2f}) within six hours from "
                         f"{len(distinct_senders)} distinct senders across {len(distinct_cases)} case(s)."
                     ),
                     case_ids=[t["case_id"] for t in txns],
@@ -504,7 +569,7 @@ class AnomalyDetector:
                     ],
                 ))
 
-        # 3. Rapid pass-through accounts (inflow followed by >=70% outflow within 24h)
+        # 3. Rapid pass-through accounts (similar outflow to a third account within six hours)
         for account in set(by_sender.keys()) & set(by_receiver.keys()):
             inflows = sorted((t for t in by_receiver[account] if t["timestamp"] is not None), key=lambda x: x["timestamp"])
             outflows = sorted((t for t in by_sender[account] if t["timestamp"] is not None), key=lambda x: x["timestamp"])
@@ -514,7 +579,12 @@ class AnomalyDetector:
                     continue
                 for out in outflows:
                     delta = out["timestamp"] - inc["timestamp"]
-                    if timedelta(0) <= delta <= timedelta(hours=24) and 0.70 * inc["amount"] <= out["amount"] <= 1.15 * inc["amount"]:
+                    if delta > timedelta(hours=6):
+                        break
+                    if (
+                        timedelta(0) < delta and out["receiver"] != inc["sender"]
+                        and 0.80 * inc["amount"] <= out["amount"] <= 1.08 * inc["amount"]
+                    ):
                         matched_pairs.append((inc, out))
                         break
             if matched_pairs:
@@ -522,14 +592,18 @@ class AnomalyDetector:
                 involved = [x for pair in matched_pairs for x in pair]
                 sample_in, sample_out = matched_pairs[0]
                 ratio = sample_out["amount"] / max(1.0, sample_in["amount"])
+                fastest = min(out["timestamp"] - inc["timestamp"] for inc, out in matched_pairs)
+                largest = max(inc["amount"] for inc, _ in matched_pairs)
+                strength = 0.06 * (fastest <= timedelta(hours=1)) + 0.06 * (largest >= 100_000)
                 results.append(self._make_finding(
                     detector="TXN_RAPID_PASSTHROUGH",
                     category="TRANSACTION",
                     severity="HIGH",
-                    confidence=min(0.94, 0.72 + 0.06 * len(matched_pairs)),
+                    confidence=min(0.97, 0.72 + strength + 0.06 * len(matched_pairs)),
+                    priority_boost=0.36 * (fastest <= timedelta(hours=1) and largest >= 100_000),
                     title=f"Rapid Pass-Through Account: {label}",
                     reason=(
-                        f"Account {label} forwarded {ratio:.0%} of incoming funds within 24h "
+                        f"Account {label} forwarded {ratio:.0%} of incoming funds to a third account within six hours "
                         f"({len(matched_pairs)} pass-through pair(s), e.g., INR {sample_in['amount']:,.2f} -> INR {sample_out['amount']:,.2f})."
                     ),
                     case_ids=[t["case_id"] for t in involved],
@@ -663,26 +737,40 @@ class AnomalyDetector:
             for i, a in enumerate(ordered):
                 for j in range(i + 1, len(ordered)):
                     b = ordered[j]
-                    if b["timestamp"] - a["timestamp"] > timedelta(minutes=60):
+                    if b["timestamp"] - a["timestamp"] > timedelta(minutes=20):
                         break
                     if a["entity_id"] != b["entity_id"]:
                         pair = tuple(sorted((a["entity_id"], b["entity_id"])))
                         pair_episodes[(pair[0], pair[1], loc)].append((a, b))
 
         for (e1, e2, loc), episodes in pair_episodes.items():
-            if len(episodes) >= 2:
-                ev_flat = [item for pair in episodes for item in pair]
+            days: dict[date, tuple[dict[str, Any], dict[str, Any]]] = {}
+            for a, b in episodes:
+                day = b["timestamp"].date()
+                previous = days.get(day)
+                if previous is None or b["timestamp"] - a["timestamp"] < previous[1]["timestamp"] - previous[0]["timestamp"]:
+                    days[day] = (a, b)
+            if len(days) >= 2:
+                ev_flat = [item for pair in days.values() for item in pair]
+                median_gap = statistics.median(
+                    (b["timestamp"] - a["timestamp"]).total_seconds() for a, b in days.values()
+                )
                 l1 = self._entity_label(entities, e1)
                 l2 = self._entity_label(entities, e2)
                 results.append(self._make_finding(
                     detector="SPATIOTEMPORAL_COLOCATION",
                     category="SPATIOTEMPORAL",
-                    severity="HIGH" if len(episodes) >= 3 else "MEDIUM",
-                    confidence=min(0.94, 0.62 + 0.08 * len(episodes)),
+                    severity="HIGH" if len(days) >= 3 else "MEDIUM",
+                    confidence=min(0.94, 0.62 + 0.08 * len(days)),
+                    priority_boost=(
+                        0.06 * min(3, len(days) - 2)
+                        + 0.12 * (len(days) >= 4 and median_gap <= 900)
+                        - 0.12 * (len(days) == 2)
+                    ),
                     title=f"Repeated Co-Location at {loc}",
                     reason=(
-                        f"Entities {l1} and {l2} were co-located at {loc} within 60 minutes "
-                        f"across {len(episodes)} separate episode(s)."
+                        f"Entities {l1} and {l2} were co-located at {loc} within 20 minutes "
+                        f"on {len(days)} distinct UTC dates."
                     ),
                     case_ids=[x["case_id"] for x in ev_flat],
                     entity_ids=[e1, e2],

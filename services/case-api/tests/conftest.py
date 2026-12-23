@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from secrets import token_urlsafe
 from uuid import uuid4
 
 import pytest
@@ -8,10 +9,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 os.environ.setdefault("SERVICE_AUTH_TOKEN", "case-api-test-service-token-26189")
+TEST_ADMIN_PASSWORD = token_urlsafe(32)
+os.environ["BOOTSTRAP_ADMIN_PASSWORD"] = TEST_ADMIN_PASSWORD
 
-from app.core.config import settings
-from app.main import app
-from app.repositories.postgres import get_engine
+from app.core.config import settings  # noqa: E402 - set the isolated login before app import
+from app.main import app  # noqa: E402 - set the isolated login before app import
+from app.repositories.postgres import get_engine  # noqa: E402 - set the isolated login before app import
 
 TEST_URL = os.getenv("CASE_API_TEST_POSTGRES_URL")
 
@@ -46,6 +49,7 @@ def database(monkeypatch):
             cursor.execute(Path("/database/migrations/004_multisource_ingestion.sql").read_text())
             cursor.execute(Path("/database/migrations/005_anomaly_alerts.sql").read_text())
             cursor.execute(Path("/database/migrations/004_document_integrity.sql").read_text())
+            cursor.execute(Path("/database/migrations/006_document_originals.sql").read_text())
     finally:
         raw.driver_connection.autocommit = False
         raw.close()
@@ -67,10 +71,10 @@ def client():
 
 @pytest.fixture(scope="module")
 def admin_auth_headers(client):
-    # Log in as seed admin
+    # Log in as the isolated test administrator
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@crimelens.ai", "password": "AdminSecret123!"},
+        json={"email": "admin@crimelens.ai", "password": TEST_ADMIN_PASSWORD},
     )
     assert response.status_code == 200
     token = response.json()["access_token"]
@@ -99,3 +103,8 @@ def investigator_auth_headers(client, admin_auth_headers):
     assert login_resp.status_code == 200
     token = login_resp.json()["access_token"]
     return {"Authorization": f"Bearer {token}", "X-Service-Token": settings.SERVICE_AUTH_TOKEN}
+
+
+@pytest.fixture(scope="module")
+def admin_password():
+    return TEST_ADMIN_PASSWORD

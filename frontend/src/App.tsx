@@ -13,6 +13,7 @@ import { AppLayout } from "./layouts/AppLayout";
 import { AuthProvider } from "./contexts/AuthContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { useRenderWakeup } from "./lib/render-wakeup";
 
 const Login = lazy(() => import("./pages/Login").then(module => ({ default: module.Login })));
 const Dashboard = lazy(() => import("./pages/Dashboard").then(module => ({ default: module.Dashboard })));
@@ -31,8 +32,14 @@ const routeLoading = (
 );
 
 function App() {
+  const wakingUp = useRenderWakeup();
   return (
     <ThemeProvider>
+      {wakingUp && (
+        <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-lg bg-surface-900 p-3 text-center text-sm text-white shadow-lg">
+          CrimeLensAI services are waking up. This can take about a minute.
+        </div>
+      )}
       <AuthProvider>
         <BrowserRouter>
           <Suspense fallback={routeLoading}>

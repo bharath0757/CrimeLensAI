@@ -1,9 +1,11 @@
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from app.api.routes import router
+from app.security import require_service_token
 
 
 @asynccontextmanager
@@ -20,6 +22,17 @@ app = FastAPI(
     version="0.1.0",
     lifespan=lifespan,
 )
+
+@app.middleware("http")
+async def authenticate_service(request: Request, call_next):
+    if request.url.path != "/health":
+        try:
+            require_service_token(request.headers.get("X-Service-Token"))
+        except HTTPException as exc:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+    return await call_next(request)
+
+
 app.include_router(router)
 
 @app.get("/health", tags=["Health"])

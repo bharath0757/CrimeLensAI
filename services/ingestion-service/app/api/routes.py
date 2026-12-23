@@ -1,11 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Header
+from fastapi import APIRouter, Header
 from pydantic import BaseModel
 
 from app.models import ValidationRequest, ValidationResult
 from app.parsers.structured import validate
-from app.security import require_service_token
 from app.services.pipeline import (
     CDRPayload,
     CriminalHistoryPayload,
@@ -23,7 +22,7 @@ from app.services.pipeline import (
     process_transaction,
 )
 
-router = APIRouter(prefix="/api/v1", tags=["Ingestion"], dependencies=[Depends(require_service_token)])
+router = APIRouter(prefix="/api/v1", tags=["Ingestion"])
 BearerHeader = Annotated[str | None, Header(alias="Authorization")]
 
 

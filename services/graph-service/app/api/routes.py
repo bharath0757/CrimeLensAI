@@ -1,17 +1,16 @@
 """Graph service API routes."""
 
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from app.analysis import FirAnalysisService
 from app.models import AlertStatus, FirAnalysisRequest
 from app.models.schemas import EntityUpsertRequest, RelationshipCreateRequest
-from app.security import require_service_token
 from app.services.analytics_service import AnalyticsService
 from app.services.graph_service import GraphService
 from app.store import build_store
 
-router = APIRouter(prefix="/api/v1", tags=["Graph"], dependencies=[Depends(require_service_token)])
+router = APIRouter(prefix="/api/v1", tags=["Graph"])
 store = build_store()
 graph_service = GraphService(store)
 analytics_service = AnalyticsService(store)

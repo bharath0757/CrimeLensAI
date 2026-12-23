@@ -5,6 +5,23 @@
 
 [Watch the CrimeLensAI project demo on YouTube](https://youtu.be/E5US4Q6UJoI?si=FBGBtS8QLW5kGzFW)
 
+## Web demo
+
+[CrimeLensAI on Vercel](https://crime-lens-ai-two.vercel.app). See the [free-demo deployment guide](deployment/render/README.md) for the Render and AuraDB setup.
+
+| Role | Email | Public demo password |
+| --- | --- | --- |
+| Investigator | `investigator@crimelens.ai` | `Investigator123!` |
+| Analyst | `analyst@crimelens.ai` | `Analyst123!` |
+
+Use the investigator to create a case, upload a [synthetic FIR fixture](data/demo/firs), process the document, inspect linked cases, and export the evidence report. The analyst can review the assigned demo cases. Use synthetic records only.
+
+Screenshots using synthetic cases from the live demo backend. The linkage view shows shared phone and payment identifiers. Network Analysis shows the selected FIR's extracted entities.
+
+| Non-admin sign-in | Linked cases | Network Analysis |
+| --- | --- | --- |
+| ![CrimeLensAI sign-in with the investigator and analyst demo accounts](docs/screenshots/demo-login.jpg) | ![Case Linkage showing shared phone and payment evidence](docs/screenshots/demo-linkage.jpg) | ![Investigator network graph showing entities from a synthetic FIR](docs/screenshots/demo-graph.jpg) |
+
 ## Why This Exists
 Every day, FIRs are filed across thousands of police stations in India - each recorded in isolation. CrimeLensAI breaks this fragmentation by ingesting case data, extracting entities (people, phone numbers, vehicles, UPI IDs, locations) using NLP, linking them across cases in a graph database, and surfacing hidden connections. Every relationship is backed by a tamper-evident, hash-chained audit record traceable to its exact source.
 
@@ -80,7 +97,7 @@ flowchart TD
 ### Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/) & [Docker Compose](https://docs.docker.com/compose/install/) v2+
-- [Node.js](https://nodejs.org/) 20+ & npm (for frontend development)
+- [Node.js](https://nodejs.org/) 24 & npm (for frontend development)
 - [Python](https://www.python.org/) 3.11+ (for backend development)
 - Git
 
@@ -88,14 +105,14 @@ flowchart TD
 
 ```bash
 # Clone the repository
-git clone https://github.com/<your-org>/CrimeLensAI.git
+git clone https://github.com/bharath0757/CrimeLensAI.git
 cd CrimeLensAI
 
 # Create the local secret file and fill every blank value
 cp .env.example .env
 
 # Start all services + databases
-docker compose up --build
+docker compose up -d --build --wait
 ```
 
 The default Compose profile exposes only the investigator UI and Case API. All
@@ -140,23 +157,14 @@ python scripts/reset_demo_data.py
 ### Known Limitations & Unverified Scope
 
 - **Regional-language NLP:** Current extraction uses English spaCy (`en_core_web_sm`) plus regex rules; Hindi/regional-language FIRs are unverified.
-- **OCR on scanned documents:** Text-based PDFs, DOCX, TXT, CSV, JSON, and LOG files are supported; image/scanned-PDF OCR is not bundled and requires external OCR pre-processing.
+- **OCR on scanned documents:** The Case API container bundles Tesseract and models for printed English, Hindi, and Telugu. Image and scanned-PDF extraction follows the page and file limits in Case Intake.
 - **Large-scale production benchmarks:** Validation was run on the deterministic 1,000-FIR / 20,000-CDR / 20,000-TXN synthetic corpus (`docs/anomaly-detection-evaluation.md`), not on multi-million-row real police production workloads.
 
-### Production deployment
+### Deployment
 
-- For the Stage 1 AWS handoff, see [AWS deployment](deployment/aws/README.md)
-  and the [FIR evaluation protocol](docs/development/fir-evaluation.md).
-
-- Import `render.yaml` as a Render Blueprint for PostgreSQL and all backend
-  services. Provide the prompted administrator, Vercel-origin, and Neo4j secrets.
-- Deploy to Vercel with either the repository root (using the root `vercel.json`)
-  or `frontend/` as the Vercel Root Directory (using `frontend/vercel.json`). Set
-  `VITE_API_BASE_URL=https://<render-api-host>` (origin only; no `/api/v1` path).
-- Keep `VITE_ENABLE_DEMO_ACCOUNTS=false` unless public quick-fill demo accounts
-  are explicitly required for that deployment.
-- Follow `deployment/render/README.md` for the release checks. Production demo
-  seeding remains off unless explicitly enabled.
+- [Free demo on Vercel, Render, and AuraDB](deployment/render/README.md).
+- [Proposed AWS architecture and staging deployment](deployment/aws/README.md#proposed-aws-architecture).
+- [FIR evaluation protocol](docs/development/fir-evaluation.md).
 
 ### Developing a single service
 

@@ -105,7 +105,7 @@ export function Login() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               className="w-full bg-surface-50 border border-surface-200 text-surface-900 focus:border-primary-500 dark:bg-surface-950 dark:border-surface-700 rounded-lg px-4 py-2 dark:text-white dark:focus:border-primary-500 focus:outline-none focus:ring-1 focus:ring-primary-500 transition-colors"
-              placeholder="admin@crimelens.ai"
+              placeholder="officer@example.com"
             />
           </div>
 
@@ -140,20 +140,6 @@ export function Login() {
               Demo Credentials (Click to Fill)
             </p>
             <div className="space-y-2 text-xs">
-              <button
-                type="button"
-                onClick={() => { setUsername("admin@crimelens.ai"); setPassword("AdminSecret123!"); setError(null); }}
-                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
-              >
-                <div>
-                  <span className="block font-semibold text-surface-900 dark:text-white">Admin</span>
-                  <span className="text-[10px] text-surface-500">HQ Lead</span>
-                </div>
-                <div className="text-right font-mono text-[11px]">
-                  <span className="block text-surface-700 dark:text-surface-200">admin@crimelens.ai</span>
-                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">AdminSecret123!</span>
-                </div>
-              </button>
               <button
                 type="button"
                 onClick={() => { setUsername("investigator@crimelens.ai"); setPassword("Investigator123!"); setError(null); }}

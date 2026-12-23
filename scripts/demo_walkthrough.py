@@ -25,8 +25,8 @@ def request(base_url: str, path: str, *, method: str = "GET", token: str | None 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Verify all 6 SIH26189 PS requirements against live CrimeLensAI API.")
     parser.add_argument("--api-url", default="http://127.0.0.1:8000", help="Case API base URL")
-    parser.add_argument("--email", default="admin@crimelens.ai", help="Login email")
-    parser.add_argument("--password", default="AdminSecret123!", help="Login password")
+    parser.add_argument("--email", default="investigator@crimelens.ai", help="Login email")
+    parser.add_argument("--password", default="Investigator123!", help="Login password")
     args = parser.parse_args()
 
     health = request(args.api_url, "/health")

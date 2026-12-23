@@ -36,6 +36,7 @@ def main():
             "004_multisource_ingestion.sql",
             "005_anomaly_alerts.sql",
             "004_document_integrity.sql",
+            "006_document_originals.sql",
         ):
             run_sql_file(connection, ROOT / "database" / "migrations" / migration)
 

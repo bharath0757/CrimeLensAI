@@ -16,10 +16,12 @@ BatchExtractor = Callable[[list[dict[str, Any]]], dict[str, Any]]
 
 
 class ExtractionServiceClient:
-    def __init__(self, base_url: str | None = None, timeout_seconds: float = 30.0) -> None:
+    def __init__(self, base_url: str | None = None, timeout_seconds: float | None = None) -> None:
         configured = (base_url or os.getenv("EXTRACTION_SERVICE_URL", "http://extraction:8001")).strip().rstrip("/")
         self.base_url = configured if "://" in configured else f"http://{configured}"
-        self.timeout_seconds = timeout_seconds
+        self.timeout_seconds = timeout_seconds if timeout_seconds is not None else (
+            75.0 if httpx.URL(self.base_url).host.endswith(".onrender.com") else 30.0
+        )
 
     def extract_batch(self, firs: list[dict[str, Any]]) -> dict[str, Any]:
         try:

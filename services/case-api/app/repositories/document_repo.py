@@ -26,8 +26,12 @@ class DocumentRepositoryInterface(ABC):
         file_path: str,
         uploaded_by: str,
         content_sha256: str | None = None,
+        original_bytes: bytes | None = None,
     ) -> DocumentResponse:
         pass
+
+    async def get_original(self, doc_id: str) -> bytes | None:
+        return None
 
     @abstractmethod
     async def update_status(self, doc_id: str, status: ProcessingStatus, error_message: str | None = None) -> DocumentResponse | None:
@@ -78,6 +82,7 @@ class InMemoryDocumentRepository(DocumentRepositoryInterface):
         file_path: str,
         uploaded_by: str,
         content_sha256: str | None = None,
+        original_bytes: bytes | None = None,
     ) -> DocumentResponse:
         doc_id = f"doc-{uuid.uuid4().hex[:8]}"
         now = datetime.now(UTC)

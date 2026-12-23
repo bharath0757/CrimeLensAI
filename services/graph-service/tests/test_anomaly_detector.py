@@ -197,3 +197,42 @@ def test_anomalies_api_and_persistent_acknowledgement():
 
     resp_after = client.get("/api/v1/anomalies/ANOM-1")
     assert any(a["id"] == target_id and a["status"] == "ACKNOWLEDGED" for a in resp_after.json()["anomalies"])
+
+
+def test_circular_alert_keeps_a_complete_representation_when_smaller_ring_shares_an_account():
+    store = InMemoryGraphStore()
+    accounts = [
+        _add_ent(store, "CASE-RING", EntityType.BANK_ACCOUNT, str(100000000100 + index))
+        for index in range(5)
+    ]
+    start = datetime(2026, 3, 6, 7, 30, tzinfo=UTC)
+    _add_rel(store, "CASE-RING", accounts[0], accounts[1], "TRANSFERRED_TO", "early-out", start, amount="40000.00")
+    _add_rel(store, "CASE-RING", accounts[1], accounts[0], "TRANSFERRED_TO", "early-return", start + timedelta(minutes=1), amount="40000.00")
+    for index, sender in enumerate(accounts):
+        _add_rel(
+            store, "CASE-RING", sender, accounts[(index + 1) % 5], "TRANSFERRED_TO",
+            f"ring-{index}", start + timedelta(minutes=10 + 9 * index),
+            amount=str(78300 - index * 1450),
+        )
+
+    alerts = [alert for alert in AnomalyDetector(store).detect() if alert["detector"] == "TXN_CIRCULAR_FLOW"]
+    assert "5-Node" in alerts[0]["title"]
+    assert [ref["record_id"] for ref in alerts[0]["evidence_refs"]] == [f"ring-{index}" for index in range(5)]
+    assert len(alerts) == 2
+
+
+def test_same_day_tower_records_do_not_count_as_repeated_colocation():
+    store = InMemoryGraphStore()
+    left = _add_ent(store, "CASE-TOWER", EntityType.PHONE, "9900000101")
+    right = _add_ent(store, "CASE-TOWER", EntityType.PHONE, "9900000102")
+    location = _add_ent(store, "CASE-TOWER", EntityType.LOCATION, "TWR-TEST")
+    start = datetime(2026, 3, 6, 7, 30, tzinfo=UTC)
+    for index, entity in enumerate([left, right, left, right]):
+        _add_rel(
+            store, "CASE-TOWER", entity, location, "LOCATED_AT",
+            f"same-day-{index}", start + timedelta(minutes=index * 2),
+        )
+    assert not any(
+        finding["detector"] == "SPATIOTEMPORAL_COLOCATION"
+        for finding in AnomalyDetector(store).detect()
+    )

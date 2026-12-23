@@ -15,29 +15,34 @@ databases:
     databaseName: crimelens
     user: crimelens_owner
     postgresMajorVersion: "16"
+    plan: free
     region: singapore
     ipAllowList: []
 
 services:
   - name: crimelens-extraction
-    type: pserv
+    type: web
     runtime: docker
+    plan: free
     region: singapore
     dockerfilePath: services/entity-extraction-service/Dockerfile
     dockerContext: services/entity-extraction-service
     autoDeployTrigger: checksPass
+    healthCheckPath: /health
     envVars:
       - fromGroup: crimelens-service-auth
       - key: ENVIRONMENT
         value: production
 
   - name: crimelens-graph
-    type: pserv
+    type: web
     runtime: docker
+    plan: free
     region: singapore
     dockerfilePath: services/graph-service/Dockerfile
     dockerContext: services/graph-service
     autoDeployTrigger: checksPass
+    healthCheckPath: /health
     envVars:
       - fromGroup: crimelens-service-auth
       - key: ENVIRONMENT
@@ -47,8 +52,8 @@ services:
       - key: EXTRACTION_SERVICE_URL
         fromService:
           name: crimelens-extraction
-          type: pserv
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: NEO4J_URI
         sync: false
       - key: NEO4J_USER
@@ -57,12 +62,14 @@ services:
         sync: false
 
   - name: crimelens-ledger
-    type: pserv
+    type: web
     runtime: docker
+    plan: free
     region: singapore
     dockerfilePath: services/audit-ledger-service/Dockerfile
     dockerContext: services/audit-ledger-service
     autoDeployTrigger: checksPass
+    healthCheckPath: /health
     envVars:
       - fromGroup: crimelens-service-auth
       - fromGroup: crimelens-database-role-passwords
@@ -78,12 +85,14 @@ services:
           property: connectionString
 
   - name: crimelens-ingestion
-    type: pserv
+    type: web
     runtime: docker
+    plan: free
     region: singapore
     dockerfilePath: services/ingestion-service/Dockerfile
     dockerContext: services/ingestion-service
     autoDeployTrigger: checksPass
+    healthCheckPath: /health
     envVars:
       - fromGroup: crimelens-service-auth
       - key: ENVIRONMENT
@@ -92,22 +101,18 @@ services:
         fromService:
           name: crimelens-api
           type: web
-          property: hostport
+          envVarKey: RENDER_EXTERNAL_URL
 
   - name: crimelens-api
     type: web
     runtime: docker
+    plan: free
     region: singapore
     dockerfilePath: deployment/render/case-api.Dockerfile
     dockerContext: .
     autoDeployTrigger: checksPass
-    preDeployCommand: python /bootstrap/bootstrap.py
     healthCheckPath: /health
 
-    disk:
-      name: uploads
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - fromGroup: crimelens-service-auth
       - fromGroup: crimelens-database-role-passwords
@@ -123,35 +128,33 @@ services:
         fromDatabase:
           name: crimelens-postgres
           property: connectionString
-      - key: BOOTSTRAP_ADMIN_EMAIL
-        sync: false
-      - key: BOOTSTRAP_ADMIN_PASSWORD
-        sync: false
+      - key: PUBLIC_DEMO
+        value: "true"
       - key: ALLOWED_ORIGINS
-        value: '["http://localhost:5173","http://localhost:3000","https://crime-lens-ai-two.vercel.app"]'
+        value: '["https://crime-lens-ai-two.vercel.app"]'
       - key: SEED_SYNTHETIC
         value: "false"
       - key: ALLOW_DEMO_SEED
-        value: "false"
+        value: "true"
       - key: UPLOAD_DIR
         value: /data/uploads
       - key: AI_SERVICE_URL
         fromService:
           name: crimelens-extraction
-          type: pserv
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: GRAPH_SERVICE_URL
         fromService:
           name: crimelens-graph
-          type: pserv
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: LEDGER_SERVICE_URL
         fromService:
           name: crimelens-ledger
-          type: pserv
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
       - key: INGESTION_SERVICE_URL
         fromService:
           name: crimelens-ingestion
-          type: pserv
-          property: hostport
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL

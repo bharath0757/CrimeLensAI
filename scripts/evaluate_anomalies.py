@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import sys
+from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,43 +108,50 @@ def main() -> None:
     store, fraud_patterns = load_synthetic_store()
     findings = AnomalyDetector(store).detect()
 
-    by_detector: dict[str, list[dict]] = {}
-    for item in findings:
-        by_detector.setdefault(item["detector"], []).append(item)
-
+    scored_signals = {
+        "money_laundering_chain": {"TXN_RAPID_PASSTHROUGH": 2},
+        "mule_accounts": {"TXN_STRUCTURING": 3},
+        "circular_transactions": {"TXN_CIRCULAR_FLOW": 5},
+        "organized_crime_phone_network": {"SPATIOTEMPORAL_COLOCATION": 4},
+    }
     seeded = fraud_patterns["patterns"]
-    evaluation = []
-    for pat in seeded:
-        pat_cases = set(pat.get("case_ids", []))
-        pat_txns = set(pat.get("transaction_ids", []))
-        pat_cdrs = set(pat.get("cdr_ids", []))
-        matched = []
-        for f in findings:
-            f_cases = set(f["case_ids"])
-            f_recs = {ref["record_id"] for ref in f.get("evidence_refs", [])}
-            if (f_cases & pat_cases) or (f_recs & pat_txns) or (f_recs & pat_cdrs):
-                matched.append(f)
-        evaluation.append({
-            "pattern_id": pat["pattern_id"],
-            "type": pat["type"],
-            "detected": len(matched) > 0,
-            "matching_alerts": len(matched),
-            "detectors_triggered": sorted({m["detector"] for m in matched}),
-        })
+    matches: dict[str, list[dict]] = defaultdict(list)
+    detector_metrics: dict[str, dict] = {}
+    record_ids = {
+        edge_id: edge.get("evidence_record_id") for edge_id, edge in store.relationships.items()
+    }
+    ranked_matches = []
+    for item in findings:
+        detector = item["detector"]
+        records = {record_ids.get(edge_id) for edge_id in item["edge_ids"]}
+        hits = []
+        for pattern in seeded:
+            minimum = scored_signals[pattern["type"]].get(detector)
+            if minimum is None:
+                continue
+            planted = set(pattern.get("transaction_ids", [])) | set(pattern.get("cdr_ids", []))
+            if len(records & planted) >= minimum:
+                matches[pattern["pattern_id"]].append(item)
+                hits.append(pattern["pattern_id"])
+        ranked_matches.append(set(hits))
+        metrics = detector_metrics.setdefault(detector, {"alerts": 0, "matched_alerts": 0})
+        metrics["alerts"] += 1
+        metrics["matched_alerts"] += bool(hits)
 
-    # Per-detector precision/recall against seeded pattern case_ids
-    all_seeded_cases = {cid for pat in seeded for cid in pat.get("case_ids", [])}
-    detector_metrics = {}
-    for det_name, det_items in sorted(by_detector.items()):
-        tp = sum(1 for item in det_items if set(item["case_ids"]) & all_seeded_cases)
-        fp = len(det_items) - tp
-        precision = round(tp / len(det_items), 4) if det_items else 0.0
-        detector_metrics[det_name] = {
-            "alerts": len(det_items),
-            "seeded_cluster_hits": tp,
-            "non_seeded_cluster_alerts": fp,
-            "precision_against_4_seeded_clusters": precision,
-        }
+    for metrics in detector_metrics.values():
+        metrics["unmatched_alerts"] = metrics["alerts"] - metrics["matched_alerts"]
+        metrics["precision"] = round(metrics["matched_alerts"] / metrics["alerts"], 4)
+    evaluation = [{
+        "pattern_id": pattern["pattern_id"],
+        "type": pattern["type"],
+        "detected": bool(matches[pattern["pattern_id"]]),
+        "matching_alerts": len(matches[pattern["pattern_id"]]),
+        "detectors_triggered": sorted({m["detector"] for m in matches[pattern["pattern_id"]]}),
+    } for pattern in seeded]
+    matched_alerts = sum(metric["matched_alerts"] for metric in detector_metrics.values())
+    scored_detectors = {signal for signals in scored_signals.values() for signal in signals}
+    scored_alerts = sum(detector_metrics.get(name, {}).get("alerts", 0) for name in scored_detectors)
+    scored_precision = round(matched_alerts / scored_alerts, 4) if scored_alerts else None
 
     # Also validate ground_truth.json 5-case scenario
     with open(ROOT / "data" / "synthetic" / "ground_truth.json", encoding="utf-8") as f:
@@ -158,8 +166,32 @@ def main() -> None:
     gt_findings = AnomalyDetector(gt_store).detect()
     gt_detected = [f for f in gt_findings if f["detector"] == "CROSS_CASE_SHARED_IDENTIFIER"]
 
+    top_k = {}
+    for k in (10, 20, 50):
+        top = ranked_matches[:k]
+        represented = set().union(*top)
+        top_k[k] = {
+            "alerts": len(top),
+            "matching_alerts": sum(bool(hits) for hits in top),
+            "patterns_recovered": len(represented),
+            "pattern_ids": sorted(represented),
+        }
+    first_rank = {
+        pattern["pattern_id"]: next(
+            (rank for rank, hits in enumerate(ranked_matches, start=1) if pattern["pattern_id"] in hits),
+            None,
+        )
+        for pattern in seeded
+    }
+
     print(json.dumps({
+        "top_k": top_k,
+        "first_matching_rank": first_rank,
         "total_anomalies": len(findings),
+        "matched_alerts": matched_alerts,
+        "all_alert_precision_against_planted_evidence": round(matched_alerts / len(findings), 4) if findings else None,
+        "labelled_detector_alerts": scored_alerts,
+        "labelled_detector_precision": scored_precision,
         "seeded_pattern_recall": round(sum(1 for e in evaluation if e["detected"]) / len(evaluation), 4),
         "seeded_patterns": evaluation,
         "detector_metrics": detector_metrics,

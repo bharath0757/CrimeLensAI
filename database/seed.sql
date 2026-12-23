@@ -1,38 +1,4 @@
-INSERT INTO users (
-    id, email, password_hash, full_name, role, badge_number, agency
-) VALUES
-    (
-        'user-admin-001',
-        CASE
-            WHEN EXISTS (SELECT 1 FROM users WHERE email = 'admin@crimelens.ai' AND id <> 'user-admin-001')
-            THEN 'seed-admin@crimelens.ai'
-            ELSE 'admin@crimelens.ai'
-        END,
-        crypt('AdminSecret123!', gen_salt('bf')),
-        'CrimeLens Administrator',
-        'ADMIN',
-        'ADMIN-001',
-        'CrimeLens Command Centre'
-    ),
-    (
-        'user-inv-002',
-        'investigator@crimelens.ai',
-        crypt('Investigator123!', gen_salt('bf')),
-        'Demo Investigator',
-        'INVESTIGATOR',
-        'INV-002',
-        'State Investigation Unit'
-    ),
-    (
-        'user-analyst-003',
-        'analyst@crimelens.ai',
-        crypt('Analyst123!', gen_salt('bf')),
-        'Network Analyst',
-        'ANALYST',
-        'ANL-003',
-        'Financial Intelligence Cell'
-    )
-ON CONFLICT (id) DO NOTHING;
+\ir demo_accounts.sql
 
 CREATE TEMP TABLE fir_seed (
     case_id TEXT,
@@ -63,8 +29,8 @@ SELECT
         WHEN right(case_id, 2)::integer % 5 = 0 THEN 'HIGH'
         ELSE 'MEDIUM'
     END,
-    'user-admin-001',
-    '["user-admin-001","user-inv-002"]'::jsonb,
+    'user-inv-002',
+    '["user-inv-002","user-analyst-003"]'::jsonb,
     jsonb_build_array('synthetic', lower(split_part(location, ' ', 1))),
     location,
     incident_date
@@ -96,6 +62,7 @@ SELECT 'ent-' || md5(case_id || ':VEHICLE:' || upper(regexp_replace(vehicle, '[^
        case_id, vehicle, upper(regexp_replace(vehicle, '[^A-Za-z0-9]', '', 'g')), 'VEHICLE',
        'Vehicle observed in FIR complaint', 0.98
 FROM fir_seed
+WHERE nullif(trim(vehicle), '') IS NOT NULL
 ON CONFLICT (case_id, entity_type, normalized_value) DO NOTHING;
 
 INSERT INTO entities (id, case_id, name, normalized_value, entity_type, description, confidence_score)
@@ -289,15 +256,15 @@ VALUES
     ('DEMO-FIR-001', 'DEMO-FIR-001', 'Courier Phishing Network - Lucknow',
      'Complainant received fake courier SMS demanding KYC update. Paid fee via demohub26189@upi. Suspect Suresh Sharma used phone 9000990189 and fled in vehicle UP 32 AB 2618.',
      'Complainant received fake courier SMS demanding KYC update. Paid fee via demohub26189@upi. Suspect Suresh Sharma used phone 9000990189 and fled in vehicle UP 32 AB 2618.',
-     'OPEN', 'HIGH', 'user-admin-001', '["user-admin-001","user-inv-002"]'::jsonb, '["phishing","DEMO","Lucknow"]'::jsonb, 'Lucknow'),
+     'OPEN', 'HIGH', 'user-inv-002', '["user-inv-002","user-analyst-003"]'::jsonb, '["phishing","DEMO","Lucknow"]'::jsonb, 'Lucknow'),
     ('DEMO-FIR-002', 'DEMO-FIR-002', 'Online Marketplace Fraud - Kanpur',
      'Victim defrauded during used electronics purchase. Suspect Priya Verma demanded payment to demohub26189@upi and called from 9000990189. Vehicle UP 32 AB 2618.',
      'Victim defrauded during used electronics purchase. Suspect Priya Verma demanded payment to demohub26189@upi and called from 9000990189. Vehicle UP 32 AB 2618.',
-     'IN_PROGRESS', 'HIGH', 'user-admin-001', '["user-admin-001","user-inv-002"]'::jsonb, '["marketplace_fraud","DEMO","Kanpur"]'::jsonb, 'Kanpur'),
+     'IN_PROGRESS', 'HIGH', 'user-inv-002', '["user-inv-002","user-analyst-003"]'::jsonb, '["marketplace_fraud","DEMO","Kanpur"]'::jsonb, 'Kanpur'),
     ('DEMO-FIR-003', 'DEMO-FIR-003', 'Mule Account Operation - Hyderabad',
      'Suspect Rajesh Gupta operating financial transfers via mule26189@ybl into account 123456789012 under North Star Trading. Phone 9876502618.',
      'Suspect Rajesh Gupta operating financial transfers via mule26189@ybl into account 123456789012 under North Star Trading. Phone 9876502618.',
-     'OPEN', 'HIGH', 'user-admin-001', '["user-admin-001","user-inv-002"]'::jsonb, '["mule_account","DEMO","Hyderabad"]'::jsonb, 'Hyderabad')
+     'OPEN', 'HIGH', 'user-inv-002', '["user-inv-002","user-analyst-003"]'::jsonb, '["mule_account","DEMO","Hyderabad"]'::jsonb, 'Hyderabad')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO entities (id, case_id, name, normalized_value, entity_type, description, properties, confidence_score, review_status)

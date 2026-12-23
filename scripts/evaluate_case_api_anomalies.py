@@ -61,41 +61,39 @@ def main():
         )
         for r in csv_rows("transactions/transactions.csv")
     ]
-    print("\n## Four FIR scenarios\n")
+    print("\n## FIR corpus")
     print(
-        "Scan all available records in each label's case list. A matching chronological cycle must use only labelled transactions. Descriptive group labels do not establish a money mule or organized crime.\n"
+        "Replay all 20,000 calls and 20,000 transfers together. A match requires the detector below "
+        "and the stated count of planted evidence references. The Case API has no receiving-funnel rule.\n"
     )
-    print("| Seed | Result | Evidence |\n|---|---|---|")
-    for seed in json.loads((DATA / "expected-patterns/fraud_patterns.json").read_text())["patterns"]:
-        cases = set(seed["case_ids"])
-        findings = detect(
-            [r for r in calls if r["case_id"] in cases], [r for r in transfers if r["case_id"] in cases], []
-        )
-        ids = set(seed.get("transaction_ids", []))
-        matches = [
-            f
-            for f in findings
-            if f["detector"] == "circular_flow" and {v.split("/", 1)[1] for v in f["evidence_refs"]} <= ids
-        ]
-        if matches and seed["type"] in {"circular_transactions", "money_laundering_chain"}:
-            msg = "Cycle detected" if seed["type"] == "circular_transactions" else "Partial · return flow detected"
-            detail = ", ".join(matches[0]["evidence_refs"])
-        elif seed["type"] == "mule_accounts":
-            msg, detail = (
-                "Miss",
-                "The label describes a receiving group. A shared destination alone does not meet the rapid pass-through rule.",
-            )
-        elif seed["type"] == "organized_crime_phone_network":
-            msg, detail = (
-                "Miss",
-                "A stable calling group and tower corridor do not establish repeated simultaneous tower observations.",
-            )
-        else:
-            msg, detail = (
-                "Miss",
-                "No qualifying time-ordered cycle comprised exclusively of labelled transactions in this case scope.",
-            )
-        print(f"| {seed['pattern_id']} | {msg} | {detail} |")
+    labels = json.loads((DATA / "expected-patterns/fraud_patterns.json").read_text())["patterns"]
+    signals = {
+        "money_laundering_chain": ("rapid_pass_through", 2),
+        "circular_transactions": ("circular_flow", 5),
+        "organized_crime_phone_network": ("repeated_co_location", 4),
+    }
+    findings = detect(calls, transfers, [])
+    matched = set()
+    print("| Seed | Required detector | Matching alerts |")
+    print("|---|---|---:|")
+    for pattern in labels:
+        signal = signals.get(pattern["type"])
+        if signal is None:
+            print(f"| {pattern['pattern_id']} | No receiving-funnel rule | — |")
+            continue
+        detector, minimum = signal
+        ids = set(pattern.get("transaction_ids", [])) | set(pattern.get("cdr_ids", []))
+        matches = {
+            f["id"] for f in findings if f["detector"] == detector
+            and len(ids & {ref.split("/", 1)[1] for ref in f["evidence_refs"]}) >= minimum
+        }
+        matched.update(matches)
+        print(f"| {pattern['pattern_id']} | {detector} | {len(matches)} |")
+    scored_detectors = {detector for detector, _ in signals.values()}
+    denominator = sum(f["detector"] in scored_detectors for f in findings)
+    precision = f"{len(matched) / denominator:.2%}" if denominator else "undefined"
+    print(f"\nPlanted-evidence precision for the three scored detectors was **{precision}** "
+          f"({len(matched)} matches / {denominator} alerts). The replay emitted {len(findings)} total alerts.")
     legacy = defaultdict(dict)
 
     def observe(case, kind, value, ref):

@@ -16,6 +16,7 @@
 
 import { platform } from "../adapters/platform";
 import type { AuthToken, CaseInput, CaseRecord, EvidenceDocument, ExtractionPreview, ProcessResult, UserProfile } from "./contracts";
+import { fetchRenderApi } from "./render-wakeup";
 import { SESSION_EXPIRED_EVENT } from "./auth-events";
 import type { DashboardOverview, DashboardMetrics, ConnectionAlert, ConnectionAlertPage } from "./contracts";
 import type {
@@ -30,7 +31,7 @@ import type {
 } from "./contracts";
 import type { IngestionReceipt, StructuredEvidenceKind } from "./contracts";
 
-const PRODUCTION_API_ORIGIN = "https://crimelensai-lmsi.onrender.com";
+const PRODUCTION_API_ORIGIN = "https://crimelens-api-xdye.onrender.com";
 const configuredOriginSetting = (import.meta.env.VITE_API_BASE_URL || "").trim();
 const rawConfiguredOrigin = configuredOriginSetting.replace(/\/+$/, "");
 const configuredHost = (() => {
@@ -42,8 +43,7 @@ const configuredHost = (() => {
 })();
 const isLocalApiOrigin = configuredHost === "localhost" || configuredHost === "0.0.0.0" ||
   configuredHost === "[::1]" || configuredHost.startsWith("127.");
-const isObsoleteOrigin = configuredHost.includes("crimelensai-backend");
-const configuredApiOrigin = (isLocalApiOrigin || isObsoleteOrigin) ? "" : rawConfiguredOrigin;
+const configuredApiOrigin = isLocalApiOrigin ? "" : rawConfiguredOrigin;
 const runtimeHost = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
 const isLocalBrowserHost = runtimeHost === "localhost" || runtimeHost === "127.0.0.1" || runtimeHost === "[::1]";
 const API_BASE_URL = import.meta.env.VITE_USE_SAME_ORIGIN === "true" ||
@@ -53,6 +53,11 @@ const API_BASE_URL = import.meta.env.VITE_USE_SAME_ORIGIN === "true" ||
     ? PRODUCTION_API_ORIGIN
     : configuredApiOrigin);
 const TOKEN_KEY = "crimelens_auth_token";
+const usesRender = API_BASE_URL.endsWith(".onrender.com");
+
+function fetchApi(path: string, options: RequestInit): Promise<Response> {
+  return usesRender ? fetchRenderApi(API_BASE_URL, path, options) : fetch(API_BASE_URL + path, options);
+}
 
 /**
  * Generic API response wrapper.
@@ -144,12 +149,12 @@ async function request<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
+    response = await fetchApi(path, {
       ...options,
       headers,
     });
   } catch (err: unknown) {
-    if (err instanceof DOMException && err.name === "AbortError") throw err;
+    if (options.signal?.aborted || (err instanceof DOMException && err.name === "AbortError")) throw err;
     // Catch unhandled network errors (e.g. backend unreachable, CORS failure)
     throw {
       status: 0,
@@ -192,7 +197,7 @@ async function download(path: string): Promise<{ blob: Blob; filename: string; s
   if (token) headers.set("Authorization", `Bearer ${token}`);
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, { headers });
+    response = await fetchApi(path, { headers });
   } catch (error) {
     throw { status: 0, message: "Unable to connect to CrimeLensAI services.", errors: [errorMessage(error)] } as ApiError;
   }
@@ -360,7 +365,8 @@ export const api = {
   // Entities
   graph: {
     getCaseGraph: (caseId: string) => request(`/api/v1/cases/${caseId}/graph`),
-    getCaseLinkage: (caseId: string) => request<CaseLinkageResponse>(`/api/v1/cases/${caseId}/linkage`),
+    getCaseLinkage: (caseId: string, signal?: AbortSignal) =>
+      request<CaseLinkageResponse>(`/api/v1/cases/${caseId}/linkage`, { signal }),
     getCaseInsights: (caseId: string) => request<CaseInsightsResponse>(`/api/v1/cases/${caseId}/insights`),
     getCaseInfluencers: (caseId: string, limit = 10) => request<CaseInfluencersResponse>(`/api/v1/cases/${caseId}/influencers?limit=${limit}`),
     getCaseCommunities: (caseId: string) => request<CaseCommunitiesResponse>(`/api/v1/cases/${caseId}/communities`),
