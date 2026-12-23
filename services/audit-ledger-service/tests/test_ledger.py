@@ -185,7 +185,9 @@ def test_fail_closed_configuration():
 
 
 def test_openapi_has_typed_responses(client):
-    document = client.get("/api/v1/openapi.json").json()
+    response = client.get("/api/v1/openapi.json", headers=AUTH)
+    assert response.status_code == 200
+    document = response.json()
     for route in ("/api/v1/ledger/chain", "/api/v1/ledger/verify/{record_id}"):
         assert "$ref" in document["paths"][route]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert document["paths"]["/api/v1/ledger/record"]["post"]["security"]
