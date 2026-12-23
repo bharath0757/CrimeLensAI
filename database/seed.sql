@@ -62,6 +62,7 @@ SELECT 'ent-' || md5(case_id || ':VEHICLE:' || upper(regexp_replace(vehicle, '[^
        case_id, vehicle, upper(regexp_replace(vehicle, '[^A-Za-z0-9]', '', 'g')), 'VEHICLE',
        'Vehicle observed in FIR complaint', 0.98
 FROM fir_seed
+WHERE nullif(trim(vehicle), '') IS NOT NULL
 ON CONFLICT (case_id, entity_type, normalized_value) DO NOTHING;
 
 INSERT INTO entities (id, case_id, name, normalized_value, entity_type, description, confidence_score)

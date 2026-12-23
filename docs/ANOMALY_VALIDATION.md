@@ -21,16 +21,17 @@ Each rule has one targeted positive scenario and one negative control. The scori
 | shared_identifier | 1 | 0 | 0 | 1.00 | 1.00 |
 | community_bridge | 1 | 0 | 0 | 1.00 | 1.00 |
 
-## Four FIR scenarios
+## FIR corpus
+Replay all 20,000 calls and 20,000 transfers together. A match requires the detector below and the stated count of planted evidence references. The Case API has no receiving-funnel rule.
 
-Scan all available records in each label's case list. A matching chronological cycle must use only labelled transactions. Descriptive group labels do not establish a money mule or organized crime.
+| Seed | Required detector | Matching alerts |
+|---|---|---:|
+| PAT-LAUNDER-001 | rapid_pass_through | 3 |
+| PAT-MULE-001 | No receiving-funnel rule | — |
+| PAT-CIRCULAR-001 | circular_flow | 0 |
+| PAT-PHONE-001 | repeated_co_location | 1 |
 
-| Seed | Result | Evidence |
-|---|---|---|
-| PAT-LAUNDER-001 | Partial ┬╖ return flow detected | FIR-2026-0004/TXN-0000004, FIR-2026-0044/TXN-0000044, FIR-2026-0084/TXN-0000084, FIR-2026-0124/TXN-0000124, FIR-2026-0164/TXN-0000164 |
-| PAT-MULE-001 | Miss | The label describes a receiving group. A shared destination alone does not meet the rapid pass-through rule. |
-| PAT-CIRCULAR-001 | Cycle detected | FIR-2026-0020/TXN-0000020, FIR-2026-0060/TXN-0000060, FIR-2026-0100/TXN-0000100, FIR-2026-0140/TXN-0000140, FIR-2026-0180/TXN-0000180 |
-| PAT-PHONE-001 | Miss | A stable calling group and tower corridor do not establish repeated simultaneous tower observations. |
+Planted-evidence precision for the three scored detectors was **0.93%** (4 matches / 429 alerts). The replay emitted 929 total alerts.
 
 ## Legacy CASE pairs
 

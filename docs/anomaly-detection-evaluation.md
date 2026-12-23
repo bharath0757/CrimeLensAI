@@ -1,34 +1,61 @@
-# Anomaly & Suspicious Pattern Detection Evaluation
+# Anomaly detection evaluation
 
-Evaluated against `data/synthetic/` (`1,000` FIRs, `20,000` CDR records, `20,000` financial transactions, `data/synthetic/expected-patterns/fraud_patterns.json`, and `data/synthetic/ground_truth.json`) using `scripts/evaluate_anomalies.py`.
+The version 2 corpus contains 1,000 fictional FIRs, 20,000 call records, and
+20,000 transfers. It includes recurring personal contacts, local calling
+hours, missed calls, ordinary tower overlap, merchant payments, reimbursements,
+and higher-value purchases. It also includes four explicitly labelled groups
+of events. Background records are generated independently of those labels.
 
-All data is synthetic and fictional. Every detected signal carries `disposition: INVESTIGATIVE_LEAD_NOT_FACT` and requires investigator review of source records.
+Run these commands from the repository root in the service test environment.
 
-## Seeded Pattern Coverage
+```bash
+node scripts/generate_synthetic_data.mjs
+node scripts/validate_synthetic_data.mjs
+python scripts/evaluate_anomalies.py
+python scripts/evaluate_case_api_anomalies.py
+```
 
-| Pattern ID | Type | Detected | Matching Alerts | Detectors Triggered |
-| :--- | :--- | :---: | :---: | :--- |
-| `PAT-LAUNDER-001` | `money_laundering_chain` | Yes | 37 | `TXN_VOLUME_SPIKE`, `TXN_RAPID_PASSTHROUGH`, `TXN_CIRCULAR_FLOW`, `CROSS_CASE_SHARED_IDENTIFIER`, `CDR_UNUSUAL_HOURS`, `SPATIOTEMPORAL_COLOCATION` |
-| `PAT-MULE-001` | `mule_accounts` | Yes | 26 | `TXN_CIRCULAR_FLOW`, `CROSS_CASE_SHARED_IDENTIFIER`, `CDR_UNUSUAL_HOURS` |
-| `PAT-CIRCULAR-001` | `circular_transactions` | Yes | 26 | `TXN_CIRCULAR_FLOW`, `CROSS_CASE_SHARED_IDENTIFIER`, `CDR_UNUSUAL_HOURS` |
-| `PAT-PHONE-001` | `organized_crime_phone_network` | Yes | 27 | `SPATIOTEMPORAL_COLOCATION`, `CROSS_CASE_SHARED_IDENTIFIER`, `CDR_UNUSUAL_HOURS`, `TXN_CIRCULAR_FLOW` |
+## Graph-service results
 
-- **Seeded `fraud_patterns.json` pattern recall:** `1.00` (`4 / 4`)
-- **Seeded `ground_truth.json` cross-case bridge alerts:** `3 / 3` (`UP32AB1234`, `9876543210`, `safehouse@ybl`)
+**Planted-evidence precision was 0.25% across all alerts (7 / 2,758)** and
+**0.38% among the four detectors with a corresponding planted label
+(7 / 1,824)**. Three of the four planted scenarios yielded a matching alert.
 
-## Per-Detector Measured Precision Against the 4 Seeded Clusters
+An alert must come from the detector named below and cite the minimum number
+of matching planted CDR or transaction records. The evaluation reads each
+alert's full edge set because the displayed list of evidence references is
+capped. Sharing a case ID alone earns no match. The detector code and
+thresholds are unchanged.
 
-| Detector | Total Alerts | Hits in Seeded Clusters | Alerts in Other Clusters | Precision vs. 4 Seeded Clusters | Notes |
-| :--- | :---: | :---: | :---: | :---: | :--- |
-| `TXN_VOLUME_SPIKE` | 5 | 5 | 0 | `1.00` | Isolates `PAT-LAUNDER-001` (`+500,000` INR transfers above baseline median). |
-| `TXN_RAPID_PASSTHROUGH` | 5 | 5 | 0 | `1.00` | Captures rapid high-value pass-through pairs in `PAT-LAUNDER-001`. |
-| `TXN_CIRCULAR_FLOW` | 40 | 4 | 36 | `0.10` | `generate_synthetic_data.mjs` generates all 40 clusters as 5-account rings (`step -> (step+1)%5`), so all 40 rings are structurally circular. |
-| `SPATIOTEMPORAL_COLOCATION` | 20 | 2 | 18 | `0.10` | Multiple clusters share cell-tower windows across the 20k uniform timeline. |
-| `CDR_UNUSUAL_HOURS` | 200 | 20 | 180 | `0.10` | Uniform 7-minute step (`isoAt(index, 7)`) distributes calls evenly across 00:00-04:59 UTC for every cluster. |
-| `CROSS_CASE_SHARED_IDENTIFIER` | 800 | 80 | 720 | `0.10` | Every cluster spans 25 FIRs (`1000 / 40`), so shared identifiers exist in all 40 clusters. |
+| Label | Compatible graph detector | Required planted records | Matching alerts |
+| --- | --- | ---: | ---: |
+| Laundering-chain proxy | `TXN_RAPID_PASSTHROUGH` | 2 | 3 |
+| Receiving funnel | `TXN_STRUCTURING` | 3 | 1 |
+| Circular transfers | `TXN_CIRCULAR_FLOW` | 5 | 0 |
+| Repeated phone co-location | `SPATIOTEMPORAL_COLOCATION` | 4 | 3 |
 
-## Honest Notes & Limitations
+| Graph detector | Alerts | Matched | Unmatched | Planted-evidence precision |
+| --- | ---: | ---: | ---: | ---: |
+| `TXN_RAPID_PASSTHROUGH` | 46 | 3 | 43 | 6.52% |
+| `TXN_STRUCTURING` | 245 | 1 | 244 | 0.41% |
+| `TXN_CIRCULAR_FLOW` | 1 | 0 | 1 | 0.00% |
+| `SPATIOTEMPORAL_COLOCATION` | 1,532 | 3 | 1,529 | 0.20% |
+| Detectors without a planted label | 934 | 0 | 934 | — |
 
-- `TXN_STRUCTURING` did not trigger on `PAT-MULE-001` because `generate_synthetic_data.mjs` routes `PAT-MULE-001` across 5 accounts in a ring with pseudo-random amounts up to ₹477,500 rather than sub-₹50k single-sink structuring; `TXN_STRUCTURING` is verified separately via dedicated unit tests in `services/graph-service/tests/test_anomaly_detector.py`.
-- `CDR_CALL_BURST`, `CDR_FREQUENCY_SPIKE`, and `CDR_SIM_IMEI_SWITCHING` are likewise verified in `test_anomaly_detector.py` (the uniform `generate_synthetic_data.mjs` generator assigns 1 IMEI per person and constant 7-minute intervals).
-- Precision against the 4 labeled clusters reflects the symmetry of the synthetic generator, not real-world police deployment accuracy.
+The graph detector reports one representative ring per connected component.
+The ring it reported did not contain all five planted transfers. The separate
+five-case bridge fixture returned all three expected shared identifiers.
+
+## Case API results
+
+The Case API emitted 929 alerts on the same call and transfer records.
+**Planted-evidence precision was 0.93% (4 / 429)** across the three detectors
+with compatible labels. It returned three pass-through alerts and one
+co-location alert that matched planted evidence. Its chronological cycle rule
+missed the planted ring. The API has no receiving-funnel rule, so that label
+was outside this score. The [detailed Case API output](ANOMALY_VALIDATION.md)
+also includes targeted rule tests and the separate legacy CASE dataset.
+
+Both scores measure recovery of the labelled synthetic evidence. Background
+alerts were not independently adjudicated, and these results carry no
+estimate of precision or guilt in real investigations.
