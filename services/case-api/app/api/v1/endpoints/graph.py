@@ -61,7 +61,11 @@ async def get_case_graph(
     await require_case_access(case_id, current_user, case_repo)
 
     graph = await graph_service.get_case_graph(case_id)
-    return graph.model_copy(update={"nodes": await _mask_graph_nodes(graph.nodes, ent_repo)})
+    nodes, stats = await asyncio.gather(
+        _mask_graph_nodes(graph.nodes, ent_repo),
+        _mask_graph_stats(graph.stats, ent_repo),
+    )
+    return graph.model_copy(update={"nodes": nodes, "stats": stats})
 
 
 @router.get("/entities/{entity_id}/connections", response_model=EntityConnectionsResponse, summary="Get Direct Entity Connections")
@@ -114,12 +118,16 @@ async def get_graph_stats(
     await require_case_access(case_id, current_user, case_repo)
 
     stats = await graph_service.get_graph_stats(case_id)
+    return await _mask_graph_stats(stats, ent_repo)
+
+
+async def _mask_graph_stats(stats: GraphStats, ent_repo: EntityRepositoryInterface) -> GraphStats:
     masked_hubs = []
     for hub in stats.top_connected_entities:
         item = dict(hub)
         entity_id = item.get("id") or item.get("entity_id")
         entity = await ent_repo.get_by_id(entity_id) if entity_id else None
-        if entity and is_victim_pii(entity):
+        if entity is None or is_victim_pii(entity):
             safe_name = "[VICTIM DATA MASKED]"
             if "name" in item:
                 item["name"] = safe_name
