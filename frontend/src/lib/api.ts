@@ -55,6 +55,10 @@ const API_BASE_URL = import.meta.env.VITE_USE_SAME_ORIGIN === "true" ||
 const TOKEN_KEY = "crimelens_auth_token";
 const usesRender = API_BASE_URL.endsWith(".onrender.com");
 
+export function isPublicDemoSite(hostname: string, apiOrigin = API_BASE_URL): boolean {
+  return hostname === "crime-lens-ai-two.vercel.app" && apiOrigin === PRODUCTION_API_ORIGIN;
+}
+
 function fetchApi(path: string, options: RequestInit): Promise<Response> {
   return usesRender ? fetchRenderApi(API_BASE_URL, path, options) : fetch(API_BASE_URL + path, options);
 }
