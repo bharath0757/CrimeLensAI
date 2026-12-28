@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { useNavigate, Navigate } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, isPublicDemoSite } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import { InterfaceIcon } from "../components/InterfaceIcon";
+
+const demoInvestigator = {
+  username: "investigator@crimelens.ai",
+  password: "Investigator123!",
+};
 
 export function Login() {
   const [username, setUsername] = useState("");
@@ -11,8 +16,11 @@ export function Login() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
-  const showDemoAccounts = import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === "true" ||
-    (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false");
+  const showPublicDemo = isPublicDemoSite(window.location.hostname);
+  const showDemoAccounts = !showPublicDemo && (
+    import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === "true" ||
+    (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false")
+  );
 
   // If user is already authenticated, redirect to dashboard.
   if (isAuthenticated) {
@@ -86,6 +94,24 @@ export function Login() {
           <p className="text-sm text-surface-600 mt-2">Sign in to your investigator account</p>
         </div>
 
+        {showPublicDemo && (
+          <section
+            aria-labelledby="judge-demo-heading"
+            className="mb-5 rounded-lg border border-primary-200 bg-primary-50 p-3 text-surface-900 dark:border-primary-800 dark:bg-primary-950 dark:text-surface-100"
+          >
+            <h3 id="judge-demo-heading" className="text-sm font-semibold">Investigator demo access</h3>
+            <p className="mt-1 text-xs text-surface-700 dark:text-surface-300">
+              Use these details to sign in and explore the synthetic FIRs.
+            </p>
+            <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              <dt>Email</dt>
+              <dd className="break-all font-mono font-medium">{demoInvestigator.username}</dd>
+              <dt>Password</dt>
+              <dd className="break-all font-mono font-medium">{demoInvestigator.password}</dd>
+            </dl>
+          </section>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-5">
           {error && (
             <div role="alert" className="bg-danger-50 text-danger-700 border border-danger-200 p-3 rounded-lg text-sm font-medium">
@@ -142,7 +168,7 @@ export function Login() {
             <div className="space-y-2 text-xs">
               <button
                 type="button"
-                onClick={() => { setUsername("investigator@crimelens.ai"); setPassword("Investigator123!"); setError(null); }}
+                onClick={() => { setUsername(demoInvestigator.username); setPassword(demoInvestigator.password); setError(null); }}
                 className="w-full flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 hover:bg-primary-50 dark:hover:bg-primary-950 hover:border-primary-300 font-medium transition-colors"
               >
                 <div>
@@ -150,8 +176,8 @@ export function Login() {
                   <span className="text-[10px] text-surface-500">Field Unit</span>
                 </div>
                 <div className="text-right font-mono text-[11px]">
-                  <span className="block text-surface-700 dark:text-surface-200">investigator@crimelens.ai</span>
-                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">Investigator123!</span>
+                  <span className="block text-surface-700 dark:text-surface-200">{demoInvestigator.username}</span>
+                  <span className="block text-[10px] text-surface-500 dark:text-surface-400">{demoInvestigator.password}</span>
                 </div>
               </button>
               <button
