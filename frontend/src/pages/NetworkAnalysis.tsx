@@ -519,7 +519,7 @@ export function NetworkAnalysis() {
 
   const drawNode = useCallback((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
     const label = node.name || node.id || "Entity";
-    const radius = Math.max((node.val || 4) * 1.8, 6);
+    const radius = Math.max((node.val || 4) * 0.9, 3);
     const isSelected = selectedNode?.id === node.id || focusedNodes.has(node.id);
     const isAnomalous = anomalousNodeIds.has(node.id);
     const isDark = theme === "dark";
@@ -579,7 +579,7 @@ export function NetworkAnalysis() {
   }, [selectedNode, theme, resolveNodeColor, anomalousNodeIds, focusedNodes]);
 
   const paintPointerArea = useCallback((node: any, color: string, ctx: CanvasRenderingContext2D) => {
-    const radius = Math.max((node.val || 4) * 1.8, 6) + 4;
+    const radius = Math.max((node.val || 4) * 0.9, 3) + 4;
     ctx.beginPath();
     ctx.arc(node.x, node.y, radius, 0, 2 * Math.PI, false);
     ctx.fillStyle = color;
