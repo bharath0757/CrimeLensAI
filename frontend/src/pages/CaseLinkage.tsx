@@ -6,7 +6,8 @@
 
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { api } from "../lib/api";
+import { api, isPublicDemoSite } from "../lib/api";
+import { demoGraphWaitNotice } from "../lib/demo-graph-wait";
 import type { LinkedCase } from "../lib/contracts";
 import ForceGraph2D from "react-force-graph-2d";
 import { useTheme } from "../contexts/ThemeContext";
@@ -32,6 +33,7 @@ const TYPE_COLORS: Record<string, string> = {
 
 export function CaseLinkage() {
   const { theme } = useTheme();
+  const publicDemo = isPublicDemoSite(window.location.hostname);
   const [searchParams] = useSearchParams();
   const requestedCaseId = searchParams.get("caseId") || "";
 
@@ -96,7 +98,7 @@ export function CaseLinkage() {
     const deadline = window.setTimeout(() => {
       controller.abort();
       setLinkageStatus("error");
-    }, 90_000);
+    }, publicDemo ? 135_000 : 90_000);
 
     setLinkageStatus("loading");
     setLinkageData([]);
@@ -115,7 +117,7 @@ export function CaseLinkage() {
       controller.abort();
       window.clearTimeout(deadline);
     };
-  }, [selectedCaseId, linkageAttempt]);
+  }, [selectedCaseId, linkageAttempt, publicDemo]);
 
   const selectedCase = useMemo(() => {
     if (!selectedCaseId) return null;
@@ -232,9 +234,10 @@ export function CaseLinkage() {
 
   if (status === "loading") {
     return (
-      <div className="flex flex-col items-center justify-center h-64 text-surface-600 dark:text-surface-200">
-        <p className="text-3xl mb-3 animate-spin">🕸️</p>
-        <p className="font-medium">Loading case linkages...</p>
+      <div role="status" className="flex h-64 flex-col items-center justify-center px-4 text-center text-surface-600 dark:text-surface-200">
+        <span aria-hidden="true" className="mb-3 h-6 w-6 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
+        <p className="font-medium">Loading case linkages…</p>
+        {publicDemo && <p className="mt-2 text-sm">{demoGraphWaitNotice}</p>}
       </div>
     );
   }
@@ -362,6 +365,7 @@ export function CaseLinkage() {
                   <div role="status" className="py-6 flex flex-col items-center justify-center text-surface-500 dark:text-surface-400">
                     <span aria-hidden="true" className="mb-2 h-6 w-6 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin" />
                     <p className="font-medium">Loading linkages…</p>
+                    {publicDemo && <p className="mt-2 px-3 text-center text-sm">{demoGraphWaitNotice}</p>}
                   </div>
                 ) : linkageStatus === "error" ? (
                   <div className="py-6 flex flex-col items-center justify-center gap-2 text-danger-500">

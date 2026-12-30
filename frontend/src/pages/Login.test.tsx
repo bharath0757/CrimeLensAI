@@ -40,6 +40,7 @@ test("shows public investigator credentials without filling or submitting the si
     );
 
     expect(screen.getByRole("heading", { name: "Investigator demo access" })).toBeVisible();
+    expect(screen.getByText(/please allow up to 2 minutes for the graphs to load/i)).toBeVisible();
     expect(screen.getByText("investigator@crimelens.ai")).toBeVisible();
     expect(screen.getByText("Investigator123!")).toBeVisible();
     expect(screen.queryByText("analyst@crimelens.ai")).not.toBeInTheDocument();
