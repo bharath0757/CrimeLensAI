@@ -3,6 +3,7 @@ import { useNavigate, Navigate } from "react-router-dom";
 import { api, isPublicDemoSite } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import { InterfaceIcon } from "../components/InterfaceIcon";
+import { demoGraphWaitNotice } from "../lib/demo-graph-wait";
 
 const demoInvestigator = {
   username: "investigator@crimelens.ai",
@@ -109,6 +110,9 @@ export function Login() {
               <dt>Password</dt>
               <dd className="break-all font-mono font-medium">{demoInvestigator.password}</dd>
             </dl>
+            <p className="mt-3 border-t border-primary-200 pt-2 text-xs leading-relaxed text-surface-800 dark:border-primary-800 dark:text-surface-200">
+              {demoGraphWaitNotice}
+            </p>
           </section>
         )}
 

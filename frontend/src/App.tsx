@@ -37,7 +37,7 @@ function App() {
     <ThemeProvider>
       {wakingUp && (
         <div role="status" className="fixed inset-x-4 bottom-4 z-50 mx-auto max-w-md rounded-lg bg-surface-900 p-3 text-center text-sm text-white shadow-lg">
-          CrimeLensAI services are waking up. This can take about a minute.
+          CrimeLensAI services are waking up. Please allow up to 2 minutes.
         </div>
       )}
       <AuthProvider>

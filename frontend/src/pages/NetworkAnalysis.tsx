@@ -7,7 +7,8 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { ConnectionAlert } from "../lib/contracts";
-import { api } from "../lib/api";
+import { api, isPublicDemoSite } from "../lib/api";
+import { demoGraphWaitNotice } from "../lib/demo-graph-wait";
 import ForceGraph2D from "react-force-graph-2d";
 import { useTheme } from "../contexts/ThemeContext";
 import { InterfaceIcon } from "../components/InterfaceIcon";
@@ -774,10 +775,14 @@ export function NetworkAnalysis() {
             className="flex-1 min-h-[550px] lg:min-h-0 border border-surface-200 dark:border-surface-800 rounded-lg overflow-hidden bg-surface-50/50 dark:bg-surface-950 relative transition-colors h-full w-full shadow-inner"
           >
             {graphStatus === "loading" && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-surface-600 dark:text-surface-300 z-20 bg-white/85 dark:bg-surface-950/85 backdrop-blur-xs">
-                <div className="w-8 h-8 border-3 border-primary-500 border-t-transparent rounded-full animate-spin mb-3" />
-                <p className="font-semibold text-sm">Building Knowledge Graph...</p>
-                <p className="text-xs text-surface-500 mt-1">Resolving entities, cross-case links, and associations</p>
+              <div role="status" className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-white/85 px-4 text-center text-surface-600 backdrop-blur-xs dark:bg-surface-950/85 dark:text-surface-300">
+                <span aria-hidden="true" className="mb-3 h-8 w-8 rounded-full border-3 border-primary-500 border-t-transparent motion-safe:animate-spin" />
+                <p className="text-sm font-semibold">Building Knowledge Graph…</p>
+                <p className="mt-2 max-w-sm text-sm">
+                  {isPublicDemoSite(window.location.hostname)
+                    ? demoGraphWaitNotice
+                    : "Resolving entities, cross-case links, and associations."}
+                </p>
               </div>
             )}
 
